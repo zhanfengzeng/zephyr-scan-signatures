@@ -1,164 +1,150 @@
-# ZephyrScan Signatures
+<div align="center">
 
-Signature database for [ZephyrScan](https://github.com/zhanfengzeng/zephyr-scan) content security scanning engine.
+# 📚 ZephyrScan Signatures
 
-## Quick Start
+### Detection signatures for [ZephyrScan](https://github.com/zhanfengzeng/zephyr-scan)
+
+YARA rules and hash signatures for the ZephyrScan scanning engine.
+
+[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
+
+[📦 Contents](#-contents) · [🚀 Quick Start](#-quick-start) · [🔄 Updating](#-updating) · [➕ Adding Rules](#-adding-rules)
+
+</div>
+
+---
+
+## 📦 Contents
+
+| Type | Count | Source |
+|---|---|---|
+| 🧬 YARA rules | 760+ | ZephyrScan + Neo23x0 |
+| #️⃣ SHA256 | 1,177 | Neo23x0 |
+| #️⃣ SHA1 | 913 | Neo23x0 |
+| #️⃣ MD5 | 986 | Neo23x0 |
+
+Imported rules cover: 🎯 APT groups (317), 🧬 generic malware (170), 🕵️ crimeware (92), 🦠 malware families (50), 💥 exploits (57), 🕸️ web shells (9), and more.
+
+## 🚀 Quick Start
 
 ```bash
-# 1. Clone the signatures repository
 git clone https://github.com/zhanfengzeng/zephyr-scan-signatures.git
-
-# 2. Configure ZephyrScan
-# Edit conf/zephyrscan.toml:
-[scan]
-rules_dir = "./zephyr-scan-signatures/yara"
-
-# 3. Restart ZephyrScan — rules are loaded automatically
 ```
-
-## Repository Structure
-
-```
-zephyr-scan-signatures/
-├── yara/                # YARA rules
-│   ├── documents/       # XML/HL7/JSON document rules
-│   │   ├── xml.yar
-│   │   ├── hl7.yar
-│   │   └── eicar.yar
-│   ├── binary/          # PE/ELF binary rules
-│   │   └── malware.yar
-│   └── imported/        # Third-party rules (Neo23x0, Yara-Rules)
-├── hashes/              # Hash signatures
-│   ├── md5.txt
-│   ├── sha1.txt
-│   └── sha256.txt
-└── scripts/             # Utility scripts
-    ├── update_signatures.py  # Auto-update script
-    ├── install.sh            # Installation script
-    ├── cron.example          # Cron configuration example
-    └── validate.py           # Validation script
-```
-
-## Usage with ZephyrScan
-
-### Deploy signatures
-
-```bash
-git clone https://github.com/zhanfengzeng/zephyr-scan-signatures.git /opt/zephyr-scan-signatures
-```
-
-### Configure engine
 
 ```toml
 # conf/zephyrscan.toml
 [scan]
-rules_dir = "/opt/zephyr-scan-signatures/yara"
+rules_dir = "./zephyr-scan-signatures/yara"
 ```
 
-### Update signatures manually
+Rules load automatically at startup.
 
-```bash
-cd /opt/zephyr-scan-signatures && python3 scripts/update_signatures.py
+## 🗂️ Structure
+
+```
+zephyr-scan-signatures/
+├── yara/
+│   ├── documents/    # XML / HL7 / JSON rules
+│   ├── binary/       # PE / ELF rules
+│   └── imported/     # Community rules (Neo23x0)
+├── hashes/           # MD5 / SHA1 / SHA256
+└── scripts/          # Update + validation tooling
 ```
 
-### Update signatures automatically (cron)
+## 🔄 Updating
+
+```mermaid
+flowchart LR
+    A["🌐 Community Sources<br/>Neo23x0 · Yara-Rules · MalwareBazaar"] --> B["🔄 update_signatures.py<br/>hashes + YARA"]
+    B --> C["📦 This repository<br/>yara/ · hashes/"]
+    C -->|hot-reload| D["⚡ ZephyrScan<br/>scan engine"]
+
+    classDef src fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    classDef tool fill:#fff8e1,stroke:#f9a825,color:#e65100
+    classDef repo fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    classDef eng fill:#f3e5f5,stroke:#6a1b9a,color:#4a148c
+
+    class A src
+    class B tool
+    class C repo
+    class D eng
+```
 
 ```bash
-# Install with cron job
+# Manual update (hashes + YARA)
+python3 scripts/update_signatures.py
+
+# Scheduled update via cron
 ./scripts/install.sh --install-dir /opt/zephyr-scan-signatures --cron
 
-# Or manually add to /etc/cron.d/zephyr-signatures
-0 */6 * * * root cd /opt/zephyr-scan-signatures && python3 scripts/update_signatures.py >> /var/log/zephyr-signatures-update.log 2>&1
-```
-
-### Trigger hot-reload after update
-
-```bash
+# Hot-reload into a running engine (no restart)
 curl -X POST http://localhost:8080/api/v1/rules/reload
 ```
 
-## Current Signatures
+Update options: `--hashes-only`, `--yara-only`, `--days 30`, `--dry-run`.
 
-| Type | Count | Source |
-|---|---|---|
-| YARA rules | 760+ | ZephyrScan + Neo23x0 |
-| SHA256 hashes | 1,177 | Neo23x0 hash-iocs |
-| SHA1 hashes | 913 | Neo23x0 hash-iocs |
-| MD5 hashes | 986 | Neo23x0 hash-iocs |
+### ⏰ Update cadence
 
-## Scripts
+| Cadence | Command |
+|---|---|
+| Every 6 hours | `0 */6 * * * cd /opt/zephyr-scan-signatures && python3 scripts/update_signatures.py` |
+| Hashes every 12h | `0 */12 * * * ... update_signatures.py --hashes-only` |
+| YARA daily at 2 AM | `0 2 * * * ... update_signatures.py --yara-only` |
 
-### update_signatures.py
+ZephyrScan hot-reloads changed rule files every 60 seconds by default (`rules_hot_reload = true`).
 
-Automated signature update script designed for cron:
+See the [deployment guide](https://github.com/zhanfengzeng/zephyr-scan/blob/main/docs/deployment.md) for full setup.
 
-```bash
-# Update all signatures (hashes + YARA)
-python3 scripts/update_signatures.py
+## ➕ Adding Rules
 
-# Update only hashes
-python3 scripts/update_signatures.py --hashes-only
+1. Add `.yar` files under `yara/documents/` or `yara/binary/`
+2. Include `meta.severity` and `meta.description` in each rule
+3. Validate: `python3 scripts/validate.py --all`
+4. Open a pull request
 
-# Update only YARA rules
-python3 scripts/update_signatures.py --yara-only
+### 📝 Rule format
 
-# Dry run (show what would be updated)
-python3 scripts/update_signatures.py --dry-run
-
-# Custom time range
-python3 scripts/update_signatures.py --days 30
+```yara
+rule rule_name_here {
+    meta:
+        description = "Human-readable description"   // becomes the finding message
+        severity = "critical"                       // critical | warn | info
+        category = "trojan"                         // trojan | packer | ransomware | exploit | ...
+        author = "Your Name"
+        date = "2026-01-01"
+    strings:
+        $a = "suspicious string"
+    condition:
+        $a
+}
 ```
 
-### install.sh
+`severity` drives the verdict: a single `critical` finding blocks the payload regardless of score.
 
-Installation script with cron setup:
+### ✅ Validation
 
-```bash
-# Install to default directory
-./scripts/install.sh
+`scripts/validate.py` checks before you submit:
 
-# Install with cron job
-./scripts/install.sh --cron
-
-# Custom installation directory
-./scripts/install.sh --install-dir /custom/path --cron
-```
-
-### validate.py
-
-Validate signature files:
+- **YARA files** — syntax, required `meta` fields (`severity`, `description`)
+- **Hash files** — one hash per line, correct length for MD5 (32) / SHA1 (40) / SHA256 (64)
+- **Feature files** — structural integrity of auxiliary signature data
 
 ```bash
-# Validate all signatures
-python3 scripts/validate.py --all
-
-# Validate only YARA rules
-python3 scripts/validate.py --dir yara/
-
-# Validate only hashes
-python3 scripts/validate.py --hashes hashes/
+python3 scripts/validate.py --all          # everything
+python3 scripts/validate.py --dir yara/    # YARA only
+python3 scripts/validate.py --hashes hashes/  # hashes only
 ```
 
-## Adding Rules
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the full contribution guide.
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for rule authoring guidelines.
+## 🌐 Sources
 
-Quick summary:
-1. Place `.yar` files in `yara/{documents,binary}/`
-2. Include `meta.severity` and `meta.description`
-3. Validate: `python scripts/validate.py --all`
-4. Submit pull request
+| Source | Note |
+|---|---|
+| [Neo23x0/signature-base](https://github.com/Neo23x0/signature-base) | ✅ Active |
+| [MalwareBazaar](https://bazaar.abuse.ch) | 🔑 Requires API key |
+| [VirusTotal](https://www.virustotal.com) | 🔑 Requires API key |
 
-## Hash Sources
+## 📄 License
 
-Current sources:
-
-| Source | URL | Status |
-|---|---|---|
-| Neo23x0 hash-iocs | https://github.com/Neo23x0/signature-base | ✅ Active |
-| MalwareBazaar | https://bazaar.abuse.ch | ⚠️ Requires API key |
-| VirusTotal | https://www.virustotal.com | ⚠️ Requires API key |
-
-## License
-
-Apache 2.0 — see [LICENSE](LICENSE).
+[Apache 2.0](LICENSE)
