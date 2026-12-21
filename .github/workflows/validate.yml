@@ -1,0 +1,35 @@
+name: Validate Signatures
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Validate YARA rules
+        run: |
+          echo "Validating YARA rules..."
+          python scripts/validate.py --dir yara/
+
+      - name: Validate hash files
+        run: |
+          echo "Validating hash files..."
+          python scripts/validate.py --hashes hashes/
+
+      - name: Check rule count
+        run: |
+          echo "YARA rule count:"
+          find yara/ -name "*.yar" | wc -l
+          echo "Hash file count:"
+          find hashes/ -name "*.txt" | wc -l
