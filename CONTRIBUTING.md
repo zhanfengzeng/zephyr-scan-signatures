@@ -11,12 +11,12 @@ Place rules in the appropriate directory:
 | Directory | Content |
 |---|---|
 | `yara/documents/` | XML/HL7/JSON document rules |
-| `yara/binary/pe/` | PE executable rules (packers, trojans, ransomware) |
-| `yara/binary/elf/` | ELF executable rules |
-| `yara/binary/macho/` | Mach-O rules |
-| `yara/office/` | Office document rules (VBA, RTF, OLE) |
-| `yara/pdf/` | PDF threat rules |
-| `yara/archive/` | Archive rules (ZIP, RAR) |
+| `yara/binary/` | PE/ELF executable rules |
+
+**Future directories** (create when needed):
+- `yara/office/` — Office document rules (VBA, RTF, OLE)
+- `yara/pdf/` — PDF threat rules
+- `yara/archive/` — Archive rules (ZIP, RAR) |
 
 **Rule format requirements:**
 

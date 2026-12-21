@@ -2,42 +2,36 @@
 
 Signature database for [ZephyrScan](https://github.com/zhanfengzeng/zephyr-scan) content security scanning engine.
 
+## Quick Start
+
+```bash
+# 1. Clone the signatures repository
+git clone https://github.com/zhanfengzeng/zephyr-scan-signatures.git
+
+# 2. Configure ZephyrScan
+# Edit conf/zephyrscan.toml:
+[scan]
+signatures_dir = "./zephyr-scan-signatures"
+
+# 3. Restart ZephyrScan — rules are loaded automatically
+```
+
 ## Repository Structure
 
 ```
 zephyr-scan-signatures/
-├── yara/                    # YARA rules (primary detection layer)
-│   ├── documents/           # Structured document rules (XML/HL7/JSON)
-│   ├── binary/              # Binary detection rules
-│   │   ├── pe/              # PE executable rules (packers, trojans, ransomware)
-│   │   ├── elf/             # ELF executable rules (Linux malware, rootkits)
-│   │   └── macho/           # Mach-O rules (macOS malware)
-│   ├── office/              # Office document rules (VBA macros, RTF, OLE)
-│   ├── pdf/                 # PDF threat rules
-│   └── archive/             # Archive rules (ZIP, RAR)
-├── hashes/                  # Hash signatures (known malicious files)
-│   ├── md5/                 # MD5 hash lists
-│   ├── sha1/                # SHA1 hash lists
-│   └── sha256/              # SHA256 hash lists
-├── features/                # Feature/pattern signatures
-│   ├── pe_strings/          # PE feature strings
-│   ├── network/             # Network indicators
-│   └── behavioral/          # Behavioral patterns
-├── threat-intel/            # Threat intelligence
-│   ├── iocs/                # Indicators of compromise
-│   └── threat-actors/       # Threat actor profiles
-├── schemas/                 # Signature format specifications
-└── scripts/                 # Validation and utility scripts
+├── yara/                # YARA rules
+│   ├── documents/       # XML/HL7/JSON document rules
+│   │   ├── xml.yar
+│   │   └── hl7.yar
+│   └── binary/          # PE/ELF binary rules
+│       └── malware.yar
+├── hashes/              # Hash signatures (future)
+│   └── sha256/
+│       └── malicious.txt
+└── scripts/             # Validation utilities
+    └── validate.py
 ```
-
-## Signature Layers
-
-| Layer | Type | Description | Detection Method |
-|---|---|---|---|
-| L1 | YARA rules | Pattern matching, structural detection | Real-time scanning |
-| L2 | Hash database | Known malicious file exact match | Fast lookup |
-| L3 | Feature signatures | Behavioral/string patterns | Heuristic enhancement |
-| L4 | Threat intelligence | IOCs/compromise indicators | Contextual correlation |
 
 ## Usage with ZephyrScan
 
@@ -63,9 +57,28 @@ cd /opt/zephyr-scan-signatures && git pull
 curl -X POST http://localhost:8080/api/v1/rules/reload
 ```
 
-## Contributing
+### Verify loaded rules
+
+```bash
+curl http://localhost:8080/api/v1/status | jq '.rules_loaded'
+```
+
+## Current Rules
+
+| Directory | Rules | Description |
+|---|---|---|
+| `yara/documents/` | 8 | XML/HL7 document threat detection |
+| `yara/binary/` | 7 | PE/ELF binary threat detection |
+
+## Adding Rules
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for rule authoring guidelines.
+
+Quick summary:
+1. Place `.yar` files in `yara/{documents,binary}/`
+2. Include `meta.severity` and `meta.description`
+3. Validate: `python scripts/validate.py --all`
+4. Submit pull request
 
 ## License
 

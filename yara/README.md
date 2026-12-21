@@ -6,14 +6,8 @@ YARA rules for ZephyrScan content security scanning engine.
 
 ```
 yara/
-├── documents/       # Structured document rules (XML/HL7/JSON)
-├── binary/          # Binary detection rules
-│   ├── pe/          # PE executable rules
-│   ├── elf/         # ELF executable rules
-│   └── macho/       # Mach-O rules
-├── office/          # Office document rules
-├── pdf/             # PDF threat rules
-└── archive/         # Archive rules
+├── documents/       # XML/HL7/JSON document rules
+└── binary/          # PE/ELF binary rules
 ```
 
 ## Rule Format
@@ -44,3 +38,13 @@ python scripts/import_rules.py https://github.com/zhanfengzeng/zephyr-scan-signa
 # Hot-reload
 curl -X POST http://localhost:8080/api/v1/rules/reload
 ```
+
+## Future Directories
+
+Create these directories when adding rules:
+
+| Directory | Content |
+|---|---|
+| `office/` | Office document rules (VBA, RTF, OLE) |
+| `pdf/` | PDF threat rules |
+| `archive/` | Archive rules (ZIP, RAR) |
