@@ -26,9 +26,10 @@ zephyr-scan-signatures/
 │   │   └── hl7.yar
 │   └── binary/          # PE/ELF binary rules
 │       └── malware.yar
-├── hashes/              # Hash signatures (future)
-│   └── sha256/
-│       └── malicious.txt
+├── hashes/              # Hash signatures
+│   ├── md5.txt
+│   ├── sha1.txt
+│   └── sha256.txt
 └── scripts/             # Validation utilities
     └── validate.py
 ```

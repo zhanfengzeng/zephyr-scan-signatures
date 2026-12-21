@@ -6,8 +6,9 @@ Hash-based signatures for known malicious files. These provide fast, exact-match
 
 ```
 hashes/
-└── sha256/     # SHA256 hash lists
-    └── malicious.txt
+├── md5.txt       # MD5 hashes (32 chars)
+├── sha1.txt      # SHA1 hashes (40 chars)
+└── sha256.txt    # SHA256 hashes (64 chars)
 ```
 
 ## File Format
