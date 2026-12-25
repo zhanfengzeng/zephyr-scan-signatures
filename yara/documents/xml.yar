@@ -78,3 +78,19 @@ rule xml_active_content {
     condition:
         any of ($object, $embed, $iframe)
 }
+
+rule xml_remote_stylesheet {
+    meta:
+        description = "Stylesheet processing instruction pointing at a remote host"
+        severity = "warn"
+        category = "xslt"
+        author = "ZephyrScan"
+        date = "2026-12-25"
+    strings:
+        $pi = "<?xml-stylesheet" nocase
+        $r1 = "href=\"http" nocase
+        $r2 = "href='http" nocase
+        $r3 = "href=\"ftp" nocase
+    condition:
+        $pi and 1 of ($r*)
+}
