@@ -6,8 +6,14 @@ YARA rules for ZephyrScan content security scanning engine.
 
 ```
 yara/
-├── documents/       # XML/HL7/JSON document rules
-└── binary/          # PE/ELF binary rules
+├── documents/       # XML/HL7/JSON document rules (curated, strict)
+├── binary/          # PE/ELF binary rules (curated, strict)
+├── office/          # Office exploit carriers (curated, strict)
+├── pdf/             # PDF threat rules (curated, strict)
+└── imported/        # Community mirrors (opt-in, observe mode)
+    ├── signature-base/
+    ├── yara-rules/
+    └── strangereal-dailyioc/
 ```
 
 ## Rule Format
@@ -45,6 +51,4 @@ Create these directories when adding rules:
 
 | Directory | Content |
 |---|---|
-| `office/` | Office document rules (VBA, RTF, OLE) |
-| `pdf/` | PDF threat rules |
 | `archive/` | Archive rules (ZIP, RAR) |

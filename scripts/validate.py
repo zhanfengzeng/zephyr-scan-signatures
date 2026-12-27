@@ -12,6 +12,17 @@ import re
 import sys
 from pathlib import Path
 
+# Rule files under a directory named `imported/` are third-party mirrors:
+# they only get a structural check (readable, contains at least one rule).
+# Everything else is curated ZephyrScan content and must follow the full
+# meta contract from CONTRIBUTING.md — mirroring the engine's trust tiers
+# (curated compiles strictly, imported fault-tolerantly).
+IMPORTED_PART = re.compile(r"(^|/)imported(/|$)")
+
+
+def is_imported(path: Path) -> bool:
+    return bool(IMPORTED_PART.search(path.as_posix()))
+
 
 def validate_yara_file(path: Path) -> list[str]:
     """Validate a YARA rule file. Returns list of errors."""
@@ -21,12 +32,17 @@ def validate_yara_file(path: Path) -> list[str]:
     except Exception as e:
         return [f"Cannot read file: {e}"]
 
-    # Check for required fields in each rule
-    rule_pattern = re.compile(r"rule\s+(\w+)\s*\{", re.MULTILINE)
+    # Check for required fields in each rule (handles optional tags:
+    # `rule name : tag1 tag2 {` as well as `rule name {`)
+    rule_pattern = re.compile(r"rule\s+(\w+)\s*(:\s*[\w\s]+)?\{", re.MULTILINE)
     rules = rule_pattern.findall(content)
 
     if not rules:
         errors.append("No rules found in file")
+
+    if is_imported(path):
+        # Third-party mirror: structural check only.
+        return errors
 
     # Check for meta.severity
     if "meta:" in content:
@@ -45,7 +61,18 @@ def validate_yara_file(path: Path) -> list[str]:
 
 
 def validate_hash_file(path: Path) -> list[str]:
-    """Validate a hash signature file. Returns list of errors."""
+    """Validate a hash signature file. Returns list of errors.
+
+    The digest algorithm is fixed by the file name (md5.txt / sha1.txt /
+    sha256.txt) — exactly like the engine's loader — so every line must be
+    a hex string of that algorithm's length (32/40/64).
+    """
+    expected = {"md5": 32, "sha1": 40, "sha256": 64}.get(path.stem)
+    if expected is None:
+        return [f"Unrecognized hash file name (want md5.txt/sha1.txt/sha256.txt)"]
+
+    pattern = re.compile(rf"^[a-fA-F0-9]{{{expected}}}$")
+
     errors = []
     try:
         content = path.read_text(encoding="utf-8")
@@ -63,22 +90,11 @@ def validate_hash_file(path: Path) -> list[str]:
             continue
 
         hash_value = parts[0]
-
-        # Validate hash format
-        if len(hash_value) == 32:
-            # MD5
-            if not re.match(r"^[a-fA-F0-9]{32}$", hash_value):
-                errors.append(f"Line {line_num}: Invalid MD5 hash format")
-        elif len(hash_value) == 40:
-            # SHA1
-            if not re.match(r"^[a-fA-F0-9]{40}$", hash_value):
-                errors.append(f"Line {line_num}: Invalid SHA1 hash format")
-        elif len(hash_value) == 64:
-            # SHA256
-            if not re.match(r"^[a-fA-F0-9]{64}$", hash_value):
-                errors.append(f"Line {line_num}: Invalid SHA256 hash format")
-        else:
-            errors.append(f"Line {line_num}: Unknown hash length ({len(hash_value)})")
+        if not pattern.match(hash_value):
+            errors.append(
+                f"Line {line_num}: expected {expected}-char "
+                f"{path.stem} digest, got {hash_value!r}"
+            )
 
     return errors
 
@@ -145,14 +161,21 @@ def main() -> int:
         hash_dir = args.hashes or Path("hashes")
         if hash_dir.exists():
             print(f"\nValidating hash files in {hash_dir}/")
-            for subdir in ["md5", "sha1", "sha256"]:
-                subdir_path = hash_dir / subdir
-                if subdir_path.exists():
-                    valid, invalid = validate_directory(
-                        subdir_path, "*.txt", validate_hash_file
-                    )
-                    total_valid += valid
-                    total_invalid += invalid
+            # Layout: hashes/{md5,sha1,sha256}.txt — the digest type comes
+            # from the file name; each line must be a hex string of exactly
+            # the right length (32/40/64).
+            for algo in ["md5", "sha1", "sha256"]:
+                hash_file = hash_dir / f"{algo}.txt"
+                if hash_file.exists():
+                    errors = validate_hash_file(hash_file)
+                    if errors:
+                        total_invalid += 1
+                        print(f"  FAIL: {hash_file}")
+                        for error in errors:
+                            print(f"        {error}")
+                    else:
+                        total_valid += 1
+                        print(f"  OK:   {hash_file}")
 
     if args.all or args.features:
         feature_dir = args.features or Path("features")

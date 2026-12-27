@@ -12,11 +12,16 @@ Place rules in the appropriate directory:
 |---|---|
 | `yara/documents/` | XML/HL7/JSON document rules |
 | `yara/binary/` | PE/ELF executable rules |
+| `yara/office/` | Office document rules (VBA, RTF, OLE) |
+| `yara/pdf/` | PDF threat rules |
 
 **Future directories** (create when needed):
-- `yara/office/` — Office document rules (VBA, RTF, OLE)
-- `yara/pdf/` — PDF threat rules
-- `yara/archive/` — Archive rules (ZIP, RAR) |
+- `yara/archive/` — Archive rules (ZIP, RAR)
+
+**Note** — `yara/imported/` holds automated mirrors of community rule
+sets; do not hand-edit files there (the next `update_signatures.py` run
+overwrites them). New upstream rules arrive via that script; curated
+ZephyrScan rules go in the directories above. |
 
 **Rule format requirements:**
 

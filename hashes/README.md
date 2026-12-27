@@ -23,11 +23,18 @@ e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  # empty file
 
 ## Hash Sources
 
-Recommended sources for malware hashes:
+Harvested automatically by `scripts/update_signatures.py`:
 
 | Source | URL | License |
 |---|---|---|
-| MalwareBazaar | https://bazaar.abuse.ch | CC0 |
-| VirusTotal | https://www.virustotal.com | API required |
-| AlienVault OTX | https://otx.alienvault.com | CC0 |
-| AbuseIPDB | https://www.abuseipdb.com | CC0 |
+| Neo23x0 signature-base | https://github.com/Neo23x0/signature-base | DRL 1.1 |
+| pan-unit42 iocs | https://github.com/pan-unit42/iocs | upstream repo |
+| eset malware-ioc | https://github.com/eset/malware-ioc | BSD-2-Clause |
+
+Manual sources (require credentials, not wired):
+
+| Source | URL | Note |
+|---|---|---|
+| MalwareBazaar | https://bazaar.abuse.ch | Auth-Key required since 2026 |
+| VirusTotal | https://www.virustotal.com | API key required |
+| AlienVault OTX | https://otx.alienvault.com | API key required |
