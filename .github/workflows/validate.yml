@@ -27,6 +27,21 @@ jobs:
           echo "Validating hash files..."
           python scripts/validate.py --hashes hashes/
 
+      - name: Filter regression suite
+        run: |
+          echo "Running harvest-filter regression suite..."
+          python scripts/test_filters.py
+
+      - name: README counts consistency
+        run: |
+          echo "Checking README counts anchor..."
+          python -c "
+          import sys; sys.path.insert(0, 'scripts')
+          import validate
+          errors = validate.validate_readme_counts()
+          sys.exit(1 if errors else 0)
+          "
+
       - name: Check rule count
         run: |
           echo "YARA rule count:"

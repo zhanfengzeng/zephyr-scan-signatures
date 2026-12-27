@@ -16,13 +16,19 @@ YARA rules and hash signatures for the ZephyrScan scanning engine.
 
 ## 📦 Contents
 
-| Type | Count | Source |
+<!-- sig-counts:begin -->
+> **1,694** YARA files · **139,388** hash IOCs (sha256 119,511 · sha1 10,114 · md5 9,763) · **4,662** string IOCs (3,707 domains · 728 IPs · 227 URLs)
+<!-- sig-counts:end -->
+
+(Exact counts above are refreshed automatically by `update_signatures.py`
+after every run; the compiled-rule figure is engine-measured and updated
+manually after engine verification runs.)
+
+| Type | Scale | Source |
 |---|---|---|
-| 🧬 YARA files | 1,694 (28,180 compiled rules) | ZephyrScan curated + 5 community mirrors |
-| #️⃣ SHA256 | 119,511 | Neo23x0 · Unit42 · ESET · DailyIOC · Mandiant |
-| #️⃣ SHA1 | 10,114 | Neo23x0 · Unit42 · ESET · DailyIOC · Mandiant |
-| #️⃣ MD5 | 9,763 | Neo23x0 · Unit42 · ESET · DailyIOC · Mandiant |
-| 🧭 String IOCs | 4,662 (3,707 domains / 728 IPs / 227 URLs) | ESET · DailyIOC (V4 layer) |
+| 🧬 YARA rules | ~1,700 files | ZephyrScan curated + 5 community mirrors |
+| #️⃣ Hash IOCs | ~139,000 | Neo23x0 · Unit42 · ESET · DailyIOC · Mandiant |
+| 🧭 String IOCs | ~4,600 | ESET · DailyIOC (V4 layer) |
 
 Curated sets (`documents/`, `binary/`, `office/`, `pdf/`): XML/HL7/JSON
 threats, PE/ELF packers and droppers, Office exploit carriers

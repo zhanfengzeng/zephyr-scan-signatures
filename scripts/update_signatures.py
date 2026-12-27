@@ -692,6 +692,60 @@ def update_yara_rules(dry_run: bool) -> int:
     return total
 
 
+def count_inventory() -> dict:
+    """Exact counts of everything the README anchor block reports."""
+    yara_files = sum(1 for p in (REPO_ROOT / "yara").rglob("*.yar") if p.is_file())
+    counts = {"yara_files": yara_files}
+    for algo in ("sha256", "sha1", "md5"):
+        path = HASH_DIR / f"{algo}.txt"
+        counts[algo] = sum(
+            1 for line in path.read_text(encoding="utf-8").splitlines()
+            if line.strip() and not line.startswith("#")
+        ) if path.exists() else 0
+    for kind in ("domains", "ips", "urls"):
+        path = HASH_DIR / f"{kind}.txt"
+        counts[kind] = sum(
+            1 for line in path.read_text(encoding="utf-8").splitlines()
+            if line.strip() and not line.startswith("#")
+        ) if path.exists() else 0
+    return counts
+
+
+def _counts_line(c: dict) -> str:
+    hashes = c["sha256"] + c["sha1"] + c["md5"]
+    strings = c["domains"] + c["ips"] + c["urls"]
+    return (
+        f"> **{c['yara_files']:,}** YARA files · **{hashes:,}** hash IOCs "
+        f"(sha256 {c['sha256']:,} · sha1 {c['sha1']:,} · md5 {c['md5']:,}) · "
+        f"**{strings:,}** string IOCs ({c['domains']:,} domains · "
+        f"{c['ips']:,} IPs · {c['urls']:,} URLs)"
+    )
+
+
+def refresh_readme_counts() -> bool:
+    """Rewrite the README counts anchor block from the live tree.
+
+    Keeps README.md from drifting as cron updates grow the files. Returns
+    True when the block changed.
+    """
+    readme = REPO_ROOT / "README.md"
+    text = readme.read_text(encoding="utf-8")
+    begin, end = "<!-- sig-counts:begin -->", "<!-- sig-counts:end -->"
+    if begin not in text or end not in text:
+        print("  README counts anchor block missing; skipped", file=sys.stderr)
+        return False
+
+    head, rest = text.split(begin, 1)
+    _, tail = rest.split(end, 1)
+    block = begin + "\n" + _counts_line(count_inventory()) + "\n" + end
+    new_text = head + block + tail
+    if new_text != text:
+        readme.write_text(new_text, encoding="utf-8")
+        print("  README counts refreshed")
+        return True
+    return False
+
+
 def git_commit_and_push(dry_run: bool) -> bool:
     import subprocess
 
@@ -740,6 +794,9 @@ def main() -> int:
         total_changes += update_string_iocs(args.dry_run)
     if not args.hashes_only:
         total_changes += update_yara_rules(args.dry_run)
+
+    if not args.dry_run:
+        refresh_readme_counts()
 
     if total_changes > 0 and not args.no_git:
         git_commit_and_push(args.dry_run)
