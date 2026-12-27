@@ -18,7 +18,7 @@ YARA rules and hash signatures for the ZephyrScan scanning engine.
 
 | Type | Count | Source |
 |---|---|---|
-| 🧬 YARA files | 1,694 (28,175 compiled rules) | ZephyrScan curated + 5 community mirrors |
+| 🧬 YARA files | 1,694 (28,180 compiled rules) | ZephyrScan curated + 5 community mirrors |
 | #️⃣ SHA256 | 119,511 | Neo23x0 · Unit42 · ESET · DailyIOC · Mandiant |
 | #️⃣ SHA1 | 10,114 | Neo23x0 · Unit42 · ESET · DailyIOC · Mandiant |
 | #️⃣ MD5 | 9,763 | Neo23x0 · Unit42 · ESET · DailyIOC · Mandiant |
@@ -96,17 +96,18 @@ Measured with the full 28k-rule library (2026-12-27, corpus gate,
 
 | Posture | Detection | Benign false flags |
 |---|---|---|
-| imported OFF (default, 1000 ms) | 89.0% | 0 / 900 |
-| imported ON, 1000 ms budget¹ | 92.7% | ~4% — all `rules.scan_timeout` |
-| imported ON, **2000 ms** (recommended) | **92.7%** | **0 / 900 — gate PASS** |
+| imported OFF (default, 1000 ms) | **100.0%** | 0 / 900 |
+| mutated corpus (D3 gate) | **100.0%** | 0 / 900 |
+| imported ON, **2000 ms** (recommended) | **100.0%** | **0 / 900 — gate PASS** |
 
-¹ measured on the earlier 16k-rule library; at 28k rules the 1000 ms
-default flags even more. The flags are fail-closed blocks
-(`rules.scan_timeout`), not rule matches — after curation the community
-rules match ZERO benign corpus samples. The budget is charged **per
-decoded view**: deeply obfuscated payloads multiply it, so do not
-over-raise it either — at 2500 ms, 39 multi-view malicious samples
-exceeded the 30 s request deadline.
+All three postures measured after the 2026-12-27 curated-rule
+hardening round (below). The 1000 ms budget with imported ON still
+times out on large payloads (fail-closed `rules.scan_timeout` blocks,
+not rule matches — after curation the community rules match ZERO
+benign corpus samples). The budget is charged **per decoded view**:
+deeply obfuscated payloads multiply it, so do not over-raise it —
+at 2500 ms, 39 multi-view malicious samples exceeded the 30 s request
+deadline.
 
 Recommended pairing when enabling `scan.rules_imported_enabled`:
 

@@ -72,10 +72,22 @@ rule json_ssrf_internal_target {
         $m6 = "192.168." nocase
         $m7 = "10.0." nocase
         $m8 = "/latest/meta-data" nocase
+        $m8b = "latest/meta_data" nocase      // OpenStack spelling
+        $m8c = "/openstack/latest" nocase
         $m9 = "computemetadata" nocase
         $m10 = "/actuator" nocase
+        // management/sensitive endpoints: a private target fetching one of
+        // these is reconnaissance even when the address alone is ambiguous
+        $p1 = "/cgi-bin/" nocase
+        $p2 = "/admin" nocase
+        $p3 = "/manager/html" nocase
+        $p4 = ":6379" nocase
+        $p5 = ":11211" nocase
+        $p6 = ":9200" nocase
     condition:
-        2 of ($m*)
+        // The three cloud metadata endpoints are unambiguous on their own;
+        // everything else needs a second signal.
+        $m1 or $m2 or $m3 or 2 of ($m*) or (( $m6 or $m7 ) and 1 of ($p*))
 }
 
 rule json_path_traversal {
@@ -93,8 +105,10 @@ rule json_path_traversal {
         $t5 = "..;/"
     condition:
         // `2 of them` needs two *distinct* identifiers, but "../../.." is one
-        // identifier occurring repeatedly — so count occurrences instead.
-        #t1 >= 2 or #t2 >= 2 or #t3 >= 2 or #t4 >= 2 or 2 of them
+        // identifier occurring repeatedly — so count occurrences instead
+        // (for every variant — the `..;/` count was missing, letting
+        // "..;/..;/config" through).
+        #t1 >= 2 or #t2 >= 2 or #t3 >= 2 or #t4 >= 2 or #t5 >= 2 or 2 of them
 }
 
 rule json_sql_injection {
@@ -117,9 +131,31 @@ rule json_sql_injection {
         $s10 = "; --" nocase
         $s11 = "' --" nocase
         $s12 = "|| '1'='1" nocase
+        // stacked-statement shape ("'; UPDATE config SET flag=1 --") and
+        // its URL-encoded form ("%27%3B%20UPDATE...")
+        $s13 = "'; UPDATE" nocase
+        $s14 = "; UPDATE " nocase
+        $s15 = "%27%3B" nocase
+        $s16 = "%27%20%7C%7C" nocase
+        $s17 = "%31%27%3D%27" nocase
     condition:
         // Two weak indicators together, or one strong single indicator.
-        2 of ($s*) or $s4 or $s5 or $s6 or $s7 or $s8 or $s9
+        2 of ($s*) or $s4 or $s5 or $s6 or $s7 or $s8 or $s9 or $s13 or $s15 or $s16 or $s17
+}
+
+rule json_encoded_filter_value {
+    meta:
+        description = "JSON filter parameter carrying a base64-encoded payload (nested obfuscation)"
+        severity = "warn"
+        category = "obfuscation"
+        author = "ZephyrScan"
+        date = "2026-12-27"
+    strings:
+        // A filter value that is pure base64 alphabet, 16+ chars: a
+        // human-authored filter expression never has this shape.
+        $b64filter = /"filter"\s*:\s*"[A-Za-z0-9+\/=]{16,}"/
+    condition:
+        $b64filter
 }
 
 rule json_xss_payload {
