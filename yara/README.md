@@ -13,7 +13,9 @@ yara/
 └── imported/        # Community mirrors (opt-in, observe mode)
     ├── signature-base/
     ├── yara-rules/
-    └── strangereal-dailyioc/
+    ├── strangereal-dailyioc/
+    ├── mandiant-redteam/
+    └── yara-forge/
 ```
 
 ## Rule Format

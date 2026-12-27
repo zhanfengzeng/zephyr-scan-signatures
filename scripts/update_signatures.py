@@ -32,6 +32,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import shutil
 import sys
@@ -86,6 +87,25 @@ YARA_SOURCES: dict[str, dict] = {
         "include_subdirs": None,
         "exclude_files": [],
     },
+    "mandiant-redteam": {
+        "repo": "mandiant/red_team_tool_countermeasures",
+        "branch": "master",
+        # Split rule files only — the aggregated all-yara.yar duplicates
+        # them rule-for-rule and would collide.
+        "include_subdirs": ["rules"],
+        "exclude_files": [],
+    },
+    # Release-asset source (not a git mirror): the latest GitHub release's
+    # rules zip. License: CC BY-NC 4.0 — fine for internal gateway use,
+    # NOT for redistributing a commercial signature product.
+    "yara-forge": {
+        "type": "release",
+        "repo": "YARAHQ/yara-forge",
+        "asset": "yara-forge-rules-full.zip",
+        # Ships as ONE ~20 MB aggregated rule file, not split files.
+        "include_subdirs": ["full"],
+        "exclude_files": [],
+    },
 }
 
 # ── Hash sources ─────────────────────────────────────────────────────────
@@ -105,6 +125,16 @@ HASH_SOURCES: dict[str, dict] = {
     "pan-unit42-iocs": {
         "type": "github",
         "repo": "pan-unit42/iocs",
+        "branch": "master",
+    },
+    "strangereal-dailyioc": {
+        "type": "github",
+        "repo": "StrangerealIntel/DailyIOC",
+        "branch": "master",
+    },
+    "mandiant-redteam": {
+        "type": "github",
+        "repo": "mandiant/red_team_tool_countermeasures",
         "branch": "master",
     },
     # Disabled: MalwareBazaar (and ThreatFox) require an Auth-Key since
@@ -141,19 +171,22 @@ def fetch_repo(repo: str, branch: str, cache: Path) -> Path:
     """Download a GitHub repository tarball and extract it.
 
     Returns the extracted repository root (the directory that held README
-    etc., i.e. `<cache>/<repo>-<branch>`).
+    etc., i.e. `<cache>/<repo>-<branch>`). A tarball already present in
+    the cache is reused (extracted if needed) — point `ZS_SIG_CACHE` at a
+    persistent directory to work offline; cron runs leave it unset and
+    always fetch fresh.
     """
     slug = repo.split("/")[-1]
     url = f"https://codeload.github.com/{repo}/tar.gz/refs/heads/{branch}"
     dest = cache / f"{slug}-{branch}"
+    tar_path = cache / f"{slug}.tar.gz"
 
     if dest.exists():
         return dest
 
-    print(f"  downloading {url} ...")
-    data = http_get(url, timeout=DOWNLOAD_TIMEOUT_S)
-    tar_path = cache / f"{slug}.tar.gz"
-    tar_path.write_bytes(data)
+    if not tar_path.exists():
+        print(f"  downloading {url} ...")
+        tar_path.write_bytes(http_get(url, timeout=DOWNLOAD_TIMEOUT_S))
 
     with tarfile.open(tar_path, "r:gz") as tf:
         try:
@@ -168,6 +201,44 @@ def fetch_repo(repo: str, branch: str, cache: Path) -> Path:
 
 # ── YARA mirroring ───────────────────────────────────────────────────────
 
+def fetch_release(repo: str, asset: str, cache: Path) -> Path:
+    """Download a GitHub release asset (zip) and extract it.
+
+    Resolves the LATEST published release via the API, then downloads the
+    named asset. Returns the extracted root directory. Cached like git
+    sources: if the extraction directory already exists it is reused.
+    """
+    import json
+    import zipfile
+
+    slug = repo.split("/")[-1]
+    dest = cache / f"{slug}-release"
+    zip_path = cache / f"{slug}.zip"
+
+    if dest.exists():
+        return dest
+
+    print(f"  resolving latest release of {repo} ...")
+    meta = json.loads(http_get(f"https://api.github.com/repos/{repo}/releases/latest"))
+    url = next(
+        (a["browser_download_url"] for a in meta.get("assets", []) if a["name"] == asset),
+        None,
+    )
+    if not url:
+        raise FileNotFoundError(f"asset {asset} not found in latest {repo} release")
+
+    if not zip_path.exists():
+        print(f"  downloading {url} ...")
+        zip_path.write_bytes(http_get(url, timeout=DOWNLOAD_TIMEOUT_S))
+
+    with zipfile.ZipFile(zip_path) as zf:
+        zf.extractall(dest)
+    roots = [p for p in dest.iterdir() if p.is_dir()]
+    if len(roots) == 1:
+        return roots[0]
+    return dest
+
+
 def mirror_yara_source(name: str, cfg: dict, cache: Path, dry_run: bool) -> tuple[int, int]:
     """Mirror one YARA source into yara/imported/<name>/.
 
@@ -176,7 +247,10 @@ def mirror_yara_source(name: str, cfg: dict, cache: Path, dry_run: bool) -> tupl
     dest = YARA_DIR / name
     print(f"  mirroring {cfg['repo']} -> yara/imported/{name}/ ...")
 
-    root = fetch_repo(cfg["repo"], cfg["branch"], cache)
+    if cfg.get("type") == "release":
+        root = fetch_release(cfg["repo"], cfg["asset"], cache)
+    else:
+        root = fetch_repo(cfg["repo"], cfg["branch"], cache)
 
     # Candidate files: everything below the include roots. `.yara` sources
     # are mirrored under their `.yar` name — the engine's loader and this
@@ -339,27 +413,41 @@ def update_hash_file(path: Path, new_hashes: list[str]) -> int:
 
 # ── orchestration ────────────────────────────────────────────────────────
 
+def _cache_dir() -> Path:
+    """Scratch space for source tarballs.
+
+    `ZS_SIG_CACHE` pins a persistent directory (development convenience —
+    reuse downloaded tarballs across runs); unset, every run gets a fresh
+    temporary directory so cron always fetches current data.
+    """
+    override = os.environ.get("ZS_SIG_CACHE")
+    if override:
+        p = Path(override)
+        p.mkdir(parents=True, exist_ok=True)
+        return p
+    return Path(tempfile.mkdtemp(prefix="zs-sig-"))
+
+
 def update_hashes(dry_run: bool) -> int:
     print("\n=== Updating Hash Signatures ===")
     merged: dict[str, set[str]] = {"md5": set(), "sha1": set(), "sha256": set()}
 
-    with tempfile.TemporaryDirectory(prefix="zs-sig-") as tmp:
-        cache = Path(tmp)
-        for name, cfg in HASH_SOURCES.items():
-            if not cfg.get("enabled", True):
+    cache = _cache_dir()
+    for name, cfg in HASH_SOURCES.items():
+        if not cfg.get("enabled", True):
+            continue
+        try:
+            if cfg["type"] == "loki":
+                fetched = hashes_from_loki(cfg["url"])
+            elif cfg["type"] == "github":
+                fetched = hashes_from_repo(cfg["repo"], cfg["branch"], cache)
+            else:
                 continue
-            try:
-                if cfg["type"] == "loki":
-                    fetched = hashes_from_loki(cfg["url"])
-                elif cfg["type"] == "github":
-                    fetched = hashes_from_repo(cfg["repo"], cfg["branch"], cache)
-                else:
-                    continue
-            except Exception as e:
-                print(f"    source {name} failed: {e}", file=sys.stderr)
-                continue
-            for algo in merged:
-                merged[algo].update(fetched[algo])
+        except Exception as e:
+            print(f"    source {name} failed: {e}", file=sys.stderr)
+            continue
+        for algo in merged:
+            merged[algo].update(fetched[algo])
 
     total_added = 0
     for algo in ("md5", "sha1", "sha256"):
@@ -377,14 +465,13 @@ def update_hashes(dry_run: bool) -> int:
 def update_yara_rules(dry_run: bool) -> int:
     print("\n=== Updating YARA Rules ===")
     total = 0
-    with tempfile.TemporaryDirectory(prefix="zs-sig-") as tmp:
-        cache = Path(tmp)
-        for name, cfg in YARA_SOURCES.items():
-            try:
-                written, _removed = mirror_yara_source(name, cfg, cache, dry_run)
-                total += written
-            except Exception as e:
-                print(f"    source {name} failed: {e}", file=sys.stderr)
+    cache = _cache_dir()
+    for name, cfg in YARA_SOURCES.items():
+        try:
+            written, _removed = mirror_yara_source(name, cfg, cache, dry_run)
+            total += written
+        except Exception as e:
+            print(f"    source {name} failed: {e}", file=sys.stderr)
     return total
 
 

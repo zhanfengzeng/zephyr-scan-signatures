@@ -30,6 +30,8 @@ Harvested automatically by `scripts/update_signatures.py`:
 | Neo23x0 signature-base | https://github.com/Neo23x0/signature-base | DRL 1.1 |
 | pan-unit42 iocs | https://github.com/pan-unit42/iocs | upstream repo |
 | eset malware-ioc | https://github.com/eset/malware-ioc | BSD-2-Clause |
+| StrangerealIntel DailyIOC | https://github.com/StrangerealIntel/DailyIOC | upstream repo |
+| mandiant red_team_tool_countermeasures | https://github.com/mandiant/red_team_tool_countermeasures | Apache 2.0 |
 
 Manual sources (require credentials, not wired):
 

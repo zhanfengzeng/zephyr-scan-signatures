@@ -18,10 +18,10 @@ YARA rules and hash signatures for the ZephyrScan scanning engine.
 
 | Type | Count | Source |
 |---|---|---|
-| 🧬 YARA files | 1,521 (~16,300 compiled rules) | ZephyrScan curated + 3 community mirrors |
-| #️⃣ SHA256 | 113,196 | Neo23x0 · Unit42 · ESET |
-| #️⃣ SHA1 | 10,000 | Neo23x0 · Unit42 · ESET |
-| #️⃣ MD5 | 9,292 | Neo23x0 · Unit42 · ESET |
+| 🧬 YARA files | 1,694 (28,175 compiled rules) | ZephyrScan curated + 5 community mirrors |
+| #️⃣ SHA256 | 119,511 | Neo23x0 · Unit42 · ESET · DailyIOC · Mandiant |
+| #️⃣ SHA1 | 10,114 | Neo23x0 · Unit42 · ESET · DailyIOC · Mandiant |
+| #️⃣ MD5 | 9,763 | Neo23x0 · Unit42 · ESET · DailyIOC · Mandiant |
 
 Curated sets (`documents/`, `binary/`, `office/`, `pdf/`): XML/HL7/JSON
 threats, PE/ELF packers and droppers, Office exploit carriers
@@ -29,7 +29,8 @@ threats, PE/ELF packers and droppers, Office exploit carriers
 PDF JavaScript/auto-exec/embedded-EXE combos.
 
 Imported mirrors cover 🎯 APT groups, 🧬 generic malware, 🕵️ crimeware,
-🦠 malware families, 💥 exploits, 🕸️ web shells and more.
+🦠 malware families, 💥 exploits, 🕸️ web shells, 🔧 red-team tooling and
+a 11.9k-rule machine-generated family corpus (YARA Forge).
 
 ## 🚀 Quick Start
 
@@ -55,9 +56,11 @@ zephyr-scan-signatures/
 │   ├── office/              # Office exploit carriers (curated, strict)
 │   ├── pdf/                 # PDF threats (curated, strict)
 │   └── imported/            # Community mirrors (fault-tolerant)
-│       ├── signature-base/      # Neo23x0/signature-base
-│       ├── yara-rules/          # Yara-Rules/rules
-│       └── strangereal-dailyioc/  # StrangerealIntel/DailyIOC
+│       ├── signature-base/        # Neo23x0/signature-base
+│       ├── yara-rules/            # Yara-Rules/rules
+│       ├── strangereal-dailyioc/  # StrangerealIntel/DailyIOC
+│       ├── mandiant-redteam/      # red_team_tool_countermeasures
+│       └── yara-forge/            # YARAHQ/yara-forge (one 19.7 MB rule file)
 ├── hashes/            # md5.txt / sha1.txt / sha256.txt
 └── scripts/           # Update + validation tooling
 ```
@@ -72,9 +75,10 @@ The engine loads these two halves differently (V1/D1):
 - **Imported** (`imported/`) — opt-in (`scan.rules_imported_enabled =
   true`), compiled file-by-file (incompatible files are skipped and
   counted), and findings run in **observe mode**: recorded, never block
-  on their own. ~13% of community files do not compile under yara-x
+  on their own. ~21% of community files do not compile under yara-x
   (androguard module, custom identifiers, legacy regexes) and are
-  skipped automatically.
+  skipped automatically. Loading the full 28k-rule library takes the
+  engine ~4 minutes at startup (three compile passes).
 - Catch-all noise rules that fire on virtually any payload (e.g.
   `domain.yar`, `base64.yar` matching every base64-bearing document) are
   **excluded from the mirror** via `exclude_files` in
@@ -83,29 +87,29 @@ The engine loads these two halves differently (V1/D1):
 
 ### Enabling the imported library
 
-Measured with the full 16k-rule library (2026-12-27, corpus gate,
+Measured with the full 28k-rule library (2026-12-27, corpus gate,
 300 malicious / 900 benign):
 
 | Posture | Detection | Benign false flags |
 |---|---|---|
 | imported OFF (default, 1000 ms) | 89.0% | 0 / 900 |
-| imported ON, 1000 ms budget | 92.7%¹ | 38 / 900 — all `rules.scan_timeout` |
-| imported ON, **1500 ms** (recommended) | **92.7%** | **0 / 900 — gate PASS** |
-| imported ON, 2500 ms budget | 93.5%² | 0 / 900 |
+| imported ON, 1000 ms budget¹ | 92.7% | ~4% — all `rules.scan_timeout` |
+| imported ON, **2000 ms** (recommended) | **92.7%** | **0 / 900 — gate PASS** |
 
-¹ with timeout-blocked payloads counted as detections.
-² 39 multi-view payloads exceeded the 30 s request deadline and dropped
-out of the denominator — the rule budget is charged **per decoded view**,
-so large budgets multiply on deeply obfuscated samples.
+¹ measured on the earlier 16k-rule library; at 28k rules the 1000 ms
+default flags even more. The flags are fail-closed blocks
+(`rules.scan_timeout`), not rule matches — after curation the community
+rules match ZERO benign corpus samples. The budget is charged **per
+decoded view**: deeply obfuscated payloads multiply it, so do not
+over-raise it either — at 2500 ms, 39 multi-view malicious samples
+exceeded the 30 s request deadline.
 
-16k rules need a bigger per-scan budget than the ~750-rule default, but
-not an unbounded one. Recommended pairing when enabling
-`scan.rules_imported_enabled`:
+Recommended pairing when enabling `scan.rules_imported_enabled`:
 
 ```toml
 [scan]
 rules_imported_enabled = true
-rules_scan_timeout_ms  = 1500   # scale with library size; measured sweet spot
+rules_scan_timeout_ms  = 2000   # scale with library size; measured sweet spot
 ```
 
 Timeouts fail closed — an undersized budget surfaces as blocked benign
@@ -208,6 +212,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the full contribution guide.
 | [Neo23x0/signature-base](https://github.com/Neo23x0/signature-base) | `yara/imported/signature-base/` | DRL 1.1 |
 | [Yara-Rules/rules](https://github.com/Yara-Rules/rules) | `yara/imported/yara-rules/` | GPLv2 (per-file headers) |
 | [StrangerealIntel/DailyIOC](https://github.com/StrangerealIntel/DailyIOC) | `yara/imported/strangereal-dailyioc/` | upstream repo |
+| [mandiant/red_team_tool_countermeasures](https://github.com/mandiant/red_team_tool_countermeasures) | `yara/imported/mandiant-redteam/` | Apache 2.0 |
+| [YARAHQ/yara-forge](https://github.com/YARAHQ/yara-forge) | `yara/imported/yara-forge/` | **CC BY-NC 4.0** — internal use OK, no commercial redistribution |
 
 ### Hash IOCs
 
@@ -216,6 +222,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the full contribution guide.
 | [Neo23x0/signature-base](https://github.com/Neo23x0/signature-base) `iocs/hash-iocs.txt` | curated hash IOCs | DRL 1.1 |
 | [pan-unit42/iocs](https://github.com/pan-unit42/iocs) | campaign sha256/sha1/md5 | upstream repo |
 | [eset/malware-ioc](https://github.com/eset/malware-ioc) | `samples.{md5,sha1,sha256}` per family | BSD-2-Clause |
+| [StrangerealIntel/DailyIOC](https://github.com/StrangerealIntel/DailyIOC) | daily campaign hashes | upstream repo |
+| [mandiant/red_team_tool_countermeasures](https://github.com/mandiant/red_team_tool_countermeasures) | red-team tool hashes | Apache 2.0 |
 | [MalwareBazaar](https://bazaar.abuse.ch) | 🔑 requires Auth-Key since 2026 — not wired | — |
 
 ## 📄 License
