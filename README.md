@@ -17,7 +17,7 @@ YARA rules and hash signatures for the ZephyrScan scanning engine.
 ## 📦 Contents
 
 <!-- sig-counts:begin -->
-> **1,694** YARA files · **139,388** hash IOCs (sha256 119,511 · sha1 10,114 · md5 9,763) · **4,662** string IOCs (3,707 domains · 728 IPs · 227 URLs)
+> **3,261** YARA files · **173,431** hash IOCs (sha256 129,344 · sha1 33,397 · md5 10,690) · **4,741** string IOCs (3,707 domains · 728 IPs · 306 URLs)
 <!-- sig-counts:end -->
 
 (Exact counts above are refreshed automatically by `update_signatures.py`
@@ -26,8 +26,8 @@ manually after engine verification runs.)
 
 | Type | Scale | Source |
 |---|---|---|
-| 🧬 YARA rules | ~1,700 files | ZephyrScan curated + 5 community mirrors |
-| #️⃣ Hash IOCs | ~139,000 | Neo23x0 · Unit42 · ESET · DailyIOC · Mandiant |
+| 🧬 YARA rules | ~3,260 files | ZephyrScan curated + 11 community mirrors |
+| #️⃣ Hash IOCs | ~173,000 | Neo23x0 · Unit42 · ESET · DailyIOC · Mandiant · Sophos · Ukraine-Cyber-Ops |
 | 🧭 String IOCs | ~4,600 | ESET · DailyIOC (V4 layer) |
 
 Curated sets (`documents/`, `binary/`, `office/`, `pdf/`): XML/HL7/JSON
@@ -67,7 +67,13 @@ zephyr-scan-signatures/
 │       ├── yara-rules/            # Yara-Rules/rules
 │       ├── strangereal-dailyioc/  # StrangerealIntel/DailyIOC
 │       ├── mandiant-redteam/      # red_team_tool_countermeasures
-│       └── yara-forge/            # YARAHQ/yara-forge (one 19.7 MB rule file)
+│       ├── yara-forge/            # YARAHQ/yara-forge (one 19.7 MB rule file)
+│       ├── elastic/              # elastic/protections-artifacts
+│       ├── reversinglabs/        # reversinglabs/reversinglabs-yara-rules
+│       ├── trellix-atr/          # advanced-threat-research/Yara-Rules
+│       ├── chronicle-gcti/       # chronicle/GCTI
+│       ├── mandiant-sunburst/    # mandiant/sunburst_countermeasures
+│       └── gossthedog-hunting/   # GossiTheDog/ThreatHunting
 ├── hashes/            # md5.txt / sha1.txt / sha256.txt + string IOCs
 │                      # (urls.txt / domains.txt / ips.txt — engine V4
 │                      #  layer, word-boundary matching over extracted
@@ -130,7 +136,7 @@ traffic (`rules.scan_timeout` findings), not as weakened detection.
 
 ```mermaid
 flowchart LR
-    A["🌐 Community Sources<br/>Neo23x0 · Yara-Rules · DailyIOC<br/>Unit42 · ESET"] --> B["🔄 update_signatures.py<br/>tarball mirror + hash harvest"]
+    A["🌐 Community Sources<br/>Neo23x0 · Yara-Rules · DailyIOC · yara-forge<br/>Elastic · ReversingLabs · Trellix · GCTI · Mandiant · Unit42 · ESET"] --> B["🔄 update_signatures.py<br/>tarball mirror + hash harvest"]
     B --> C["📦 This repository<br/>yara/ · hashes/"]
     C -->|hot-reload| D["⚡ ZephyrScan<br/>scan engine"]
 
@@ -225,6 +231,12 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the full contribution guide.
 | [StrangerealIntel/DailyIOC](https://github.com/StrangerealIntel/DailyIOC) | `yara/imported/strangereal-dailyioc/` | upstream repo |
 | [mandiant/red_team_tool_countermeasures](https://github.com/mandiant/red_team_tool_countermeasures) | `yara/imported/mandiant-redteam/` | Apache 2.0 |
 | [YARAHQ/yara-forge](https://github.com/YARAHQ/yara-forge) | `yara/imported/yara-forge/` | **CC BY-NC 4.0** — internal use OK, no commercial redistribution |
+| [elastic/protections-artifacts](https://github.com/elastic/protections-artifacts) | `yara/imported/elastic/` | **Elastic License 2.0** — internal use OK, no managed-service offering |
+| [reversinglabs/reversinglabs-yara-rules](https://github.com/reversinglabs/reversinglabs-yara-rules) | `yara/imported/reversinglabs/` | MIT |
+| [advanced-threat-research/Yara-Rules](https://github.com/advanced-threat-research/Yara-Rules) | `yara/imported/trellix-atr/` | Apache 2.0 |
+| [chronicle/GCTI](https://github.com/chronicle/GCTI) | `yara/imported/chronicle-gcti/` | Apache 2.0 |
+| [mandiant/sunburst_countermeasures](https://github.com/mandiant/sunburst_countermeasures) | `yara/imported/mandiant-sunburst/` | BSD-2-Clause |
+| [GossiTheDog/ThreatHunting](https://github.com/GossiTheDog/ThreatHunting) | `yara/imported/gossthedog-hunting/` | **GPLv3** (rule content mirror — internal use) |
 
 ### Hash IOCs
 
@@ -235,6 +247,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the full contribution guide.
 | [eset/malware-ioc](https://github.com/eset/malware-ioc) | `samples.{md5,sha1,sha256}` per family | BSD-2-Clause |
 | [StrangerealIntel/DailyIOC](https://github.com/StrangerealIntel/DailyIOC) | daily campaign hashes | upstream repo |
 | [mandiant/red_team_tool_countermeasures](https://github.com/mandiant/red_team_tool_countermeasures) | red-team tool hashes | Apache 2.0 |
+| [sophoslabs/IoCs](https://github.com/sophoslabs/IoCs) | 137 CSV IOC dumps (sha1-heavy) | public IOC feed, no explicit license |
+| [curated-intel/Ukraine-Cyber-Operations](https://github.com/curated-intel/Ukraine-Cyber-Operations) | Ukraine campaign IOCs | community feed, no explicit license |
 | [MalwareBazaar](https://bazaar.abuse.ch) | 🔑 requires Auth-Key since 2026 — not wired | — |
 
 ### String IOCs (V4)

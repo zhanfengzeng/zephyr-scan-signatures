@@ -106,6 +106,42 @@ YARA_SOURCES: dict[str, dict] = {
         "include_subdirs": ["full"],
         "exclude_files": [],
     },
+    "elastic": {
+        "repo": "elastic/protections-artifacts",
+        "branch": "main",
+        "include_subdirs": None,   # only yara/ + ransomware/ carry *.yar
+        "exclude_files": [],
+    },
+    "reversinglabs": {
+        "repo": "reversinglabs/reversinglabs-yara-rules",
+        "branch": "develop",
+        "include_subdirs": None,
+        "exclude_files": [],
+    },
+    "trellix-atr": {
+        "repo": "advanced-threat-research/Yara-Rules",
+        "branch": "master",
+        "include_subdirs": None,
+        "exclude_files": [],
+    },
+    "chronicle-gcti": {
+        "repo": "chronicle/GCTI",
+        "branch": "main",
+        "include_subdirs": None,
+        "exclude_files": [],
+    },
+    "mandiant-sunburst": {
+        "repo": "mandiant/sunburst_countermeasures",
+        "branch": "main",
+        "include_subdirs": None,
+        "exclude_files": [],
+    },
+    "gossthedog-hunting": {
+        "repo": "GossiTheDog/ThreatHunting",
+        "branch": "master",
+        "include_subdirs": None,
+        "exclude_files": [],
+    },
 }
 
 # ── Hash sources ─────────────────────────────────────────────────────────
@@ -136,6 +172,16 @@ HASH_SOURCES: dict[str, dict] = {
         "type": "github",
         "repo": "mandiant/red_team_tool_countermeasures",
         "branch": "master",
+    },
+    "sophoslabs-iocs": {
+        "type": "github",
+        "repo": "sophoslabs/IoCs",
+        "branch": "master",
+    },
+    "ukraine-cyber-ops": {
+        "type": "github",
+        "repo": "curated-intel/Ukraine-Cyber-Operations",
+        "branch": "main",
     },
     # Disabled: MalwareBazaar (and ThreatFox) require an Auth-Key since
     # 2026 — no anonymous bulk hash feed is available from abuse.ch.
