@@ -150,6 +150,132 @@ HASH_SOURCES: dict[str, dict] = {
 # checked after matching the 32..64 hex span with lookarounds.
 HEX_TOKEN = re.compile(r"(?<![0-9a-fA-F])[0-9a-fA-F]{32,64}(?![0-9a-fA-F])")
 
+# ── String IOCs (urls.txt / domains.txt / ips.txt — engine V4 layer) ──────
+# Harvested from the same repositories as the digests, with a mandatory
+# false-positive filter: the engine matches these on word boundaries over
+# extracted text and raises CRITICAL findings, so any public/infrastructure
+# address or household domain that a research write-up merely MENTIONS
+# would block ordinary traffic. Reserved ranges and well-known domains are
+# therefore rejected at harvest time — the loader itself has no such guard.
+
+IPV4_TOKEN = re.compile(r"(?<![\d.])(\d{1,3}(?:\.\d{1,3}){3})(?![\d./])")
+DOMAIN_TOKEN = re.compile(
+    r"(?<![\w.-])([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+    r"(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+)(?<!\.)",
+    re.IGNORECASE,
+)
+URL_TOKEN = re.compile(r"https?://[^\s'\"<>)\]|,]{4,2048}", re.IGNORECASE)
+
+# TLDs that are really file names suffixes ("payload.dll", "webshell.c")
+# — harvested from write-up prose, never C2 infrastructure.
+FILENAME_TLDS = {
+    "asp", "aspx", "bak", "bin", "c", "cc", "cgi", "conf", "cpp", "cs",
+    "css", "csv", "dat", "db", "dll", "doc", "docx", "exe", "gz", "go",
+    "htm", "html", "ini", "iso", "jar", "java", "js", "json", "jsp", "log",
+    "md", "msi", "php", "pl", "png", "ppt", "pptx", "ps1", "py", "rar",
+    "rb", "rs", "rtf", "scr", "sh", "so", "sql", "svg", "swf", "tar",
+    "tmp", "ts", "txt", "vhd", "xls", "xlsx", "xml", "yml", "yaml", "zip",
+    "7z", "jpg", "jpeg", "gif", "bmp", "mp4", "avi", "war", "jsp",
+}
+
+# TLDs that never indicate reachable C2 infrastructure for a gateway.
+RESERVED_TLDS = {"onion", "arpa", "local", "invalid", "test", "example", "localhost"}
+
+# Public resolvers: mentioned as context in nearly every write-up and
+# present in ordinary configuration text — an indicator match on one of
+# these would be an instant fleet-wide false positive.
+IP_DENYLIST = {
+    "8.8.8.8", "8.8.4.4",                    # Google
+    "1.1.1.1", "1.0.0.1",                    # Cloudflare
+    "9.9.9.9", "149.112.112.112",            # Quad9
+    "208.67.222.222", "208.67.220.220",      # OpenDNS
+    "114.114.114.114", "223.5.5.5", "223.6.6.6",  # 114DNS / AliDNS
+    "119.29.29.29", "182.254.116.116",       # DNSPod
+    "77.88.8.8", "77.88.8.1",                # Yandex
+}
+
+def _ipv4_reserved(ip: str) -> bool:
+    o = [int(x) for x in ip.split(".")]
+    if any(x > 255 for x in o):
+        return True
+    a, b = o[0], o[1]
+    return (
+        a in (0, 10, 127)                      # this-network, private, loopback
+        or (a == 100 and 64 <= b <= 127)       # CGNAT
+        or (a == 169 and b == 254)             # link-local
+        or (a == 172 and 16 <= b <= 31)        # private
+        or (a == 192 and b == 168)             # private
+        or (a == 192 and b == 0)               # TEST-NET / GWARD
+        or (a == 198 and b in (18, 19, 51, 100))  # benchmark + TEST-NET-2
+        or (a == 203 and b == 0)               # TEST-NET-3
+        or a >= 224                            # multicast + reserved + broadcast
+    )
+
+# Domains a threat-intel write-up mentions as CONTEXT (vendor
+# infrastructure, software vendors, standards bodies) rather than as the
+# indicator itself. Matching one of these would be an instant fleet-wide
+# false positive, so they never enter the list.
+DOMAIN_DENYLIST = {
+    "example.com", "example.org", "example.net", "example", "test", "invalid",
+    "localhost", "local", "arpa", "interop", "onion",
+    "microsoft.com", "microsoft.net", "ipv6-microsoft.org",
+    "windowsupdate.com", "office.com", "live.com",
+    "microsoftonline.com", "msn.com", "bing.com",
+    "google.com", "googleapis.com", "gstatic.com", "gmail.com",
+    "youtube.com", "android.com", "doubleclick.net",
+    "apple.com", "icloud.com", "mzstatic.com",
+    "amazon.com", "amazonaws.com", "cloudfront.net",
+    "facebook.com", "fbcdn.net", "instagram.com", "whatsapp.com",
+    "twitter.com", "x.com", "linkedin.com", "tiktok.com",
+    "yahoo.com", "aol.com", "skype.com",
+    "cloudflare.com", "akamai.com", "fastly.net",
+    "github.com", "githubusercontent.com", "gitlab.com", "npmjs.org",
+    "stackoverflow.com", "wikipedia.org", "w3.org", "ietf.org",
+    "apache.org", "mozilla.org", "debian.org", "ubuntu.com", "redhat.com",
+    "openssl.org", "python.org", "rust-lang.org", "golang.org",
+    "cisco.com", "fortinet.com", "paloaltonetworks.com", "sentinelone.com",
+    "crowdstrike.com", "mcafee.com", "symantec.com", "virustotal.com",
+    "abuse.ch", "malwarebazaar.com", "urlhaus.abuse.ch", "threatfox.abuse.ch",
+    "bazaar.abuse.ch", "any.run", "hybrid-analysis.com", "joesandbox.com",
+    "slack.com", "zoom.us", "dropbox.com", "box.com", "mediafire.com",
+    "mail.ru", "yandex.ru", "vk.com",
+    "baidu.com", "qq.com", "weibo.com", "aliyun.com", "163.com",
+    "pastebin.com", "telegra.ph", "telegram.org", "discord.com",
+    "discordapp.com", "mega.nz", "mega.co.nz",
+    # threat-research publications: their article URLs appear in write-up
+    # reference sections, not as indicators
+    "bleepingcomputer.com", "thehackernews.com", "krebsonsecurity.com",
+    "fireeye.com", "mandiant.com", "welivesecurity.com", "virusbulletin.com",
+    "securelist.com", "kaspersky.com", "kaspersky.ru", "talosintelligence.com",
+    "paloaltonetworks.com", "unit42.paloaltonetworks.com", "proofpoint.com",
+    "trendmicro.com", "cybereason.com", "malwarebytes.com", "recordedfuture.com",
+    "checkpoint.com", "nccgroup.com", "jpcert.or.jp", "us-cert.gov", "cisa.gov",
+    "mitre.org", "attack.mitre.org", "secureworks.com", "sentinelone.com",
+    "welivesecurity.com", "avast.com", "avg.com", "eset.com", "sophos.com",
+    "360.net", "ti.360.net", "qianxin.com", "threatbook.cn", "venuseye.com.cn",
+}
+
+def _domain_blocked(domain: str) -> bool:
+    d = domain.lower().rstrip(".")
+    parts = d.split(".")
+    if len(parts) < 2:
+        return True
+    tld = parts[-1]
+    # A real TLD is alphabetic; digits-only labels mean an IPv4 fragment
+    # ("18.191.47", "304.00") slipped through the domain-shaped regex.
+    if not (tld.isalpha() and len(tld) >= 2):
+        return True
+    if tld in FILENAME_TLDS or tld in RESERVED_TLDS:
+        return True
+    if all(p.isdigit() for p in parts):
+        return True
+    # block the exact domain and every parent (denylisting twitter.com
+    # also denies api.twitter.com)
+    for i in range(len(parts) - 1):
+        if ".".join(parts[i:]) in DOMAIN_DENYLIST:
+            return True
+    return False
+
 # Files whose digests we never harvest (rule sources embed hex byte
 # patterns like { 6A 2E ... } or pe.characteristics constants).
 SKIP_SUFFIXES = {
@@ -389,6 +515,97 @@ def hashes_from_repo(repo: str, branch: str, cache: Path) -> dict[str, list[str]
     return total
 
 
+def _strings_from_text(text: str) -> dict[str, list[str]]:
+    """Extract url/domain/ip indicators from one text blob (pre-filtered)."""
+    out: dict[str, list[str]] = {"url": [], "domain": [], "ip": []}
+    low = text.lower()
+
+    for m in IPV4_TOKEN.finditer(text):
+        ip = m.group(1)
+        if not _ipv4_reserved(ip) and ip not in IP_DENYLIST:
+            out["ip"].append(ip)
+
+    for m in DOMAIN_TOKEN.finditer(low):
+        domain = m.group(1)
+        if not _domain_blocked(domain):
+            out["domain"].append(domain)
+
+    for m in URL_TOKEN.finditer(text):
+        url = m.group(0).rstrip(".,;:!?'\"")
+        if len(url) > 2046:
+            continue
+        host = url.split("://", 1)[1].split("/", 1)[0]
+        host = host.rsplit("@", 1)[-1].split(":", 1)[0]
+        if host in IP_DENYLIST or _domain_blocked(host) or (
+            IPV4_TOKEN.fullmatch(host) and _ipv4_reserved(host)
+        ):
+            continue
+        out["url"].append(url)
+
+    return out
+
+
+def strings_from_repo(repo: str, branch: str, cache: Path) -> dict[str, list[str]]:
+    """Harvest string indicators from every text file of a repository."""
+    print(f"  harvesting string IOCs from {repo} ...")
+    total: dict[str, list[str]] = {"url": [], "domain": [], "ip": []}
+    root = fetch_repo(repo, branch, cache)
+
+    files = [
+        p for p in sorted(root.rglob("*"))
+        if p.is_file()
+        and p.suffix.lower() not in SKIP_SUFFIXES
+        and ".git" not in p.parts
+    ]
+    for p in files:
+        try:
+            raw = p.read_bytes()
+            if b"\x00" in raw[:4096] or len(raw) > 8 * 1024 * 1024:
+                continue
+            text = raw.decode("utf-8", errors="replace")
+        except OSError:
+            continue
+        for kind, values in _strings_from_text(text).items():
+            total[kind].extend(values)
+
+    for kind in total:
+        total[kind] = sorted(set(total[kind]))
+    print(
+        f"    {len(files)} text files -> {len(total['domain'])} domains, "
+        f"{len(total['url'])} urls, {len(total['ip'])} ips"
+    )
+    return total
+
+
+def update_string_iocs(dry_run: bool) -> int:
+    """Maintain urls.txt / domains.txt / ips.txt beside the digest lists."""
+    print("\n=== Updating String IOCs ===")
+    merged: dict[str, set[str]] = {"url": set(), "domain": set(), "ip": set()}
+
+    cache = _cache_dir()
+    for name in ("eset-malware-ioc", "strangereal-dailyioc"):
+        cfg = HASH_SOURCES[name]
+        try:
+            fetched = strings_from_repo(cfg["repo"], cfg["branch"], cache)
+        except Exception as e:
+            print(f"    source {name} failed: {e}", file=sys.stderr)
+            continue
+        for kind in merged:
+            merged[kind].update(fetched[kind])
+
+    total_added = 0
+    for kind, fname in (("domain", "domains.txt"), ("url", "urls.txt"), ("ip", "ips.txt")):
+        path = HASH_DIR / fname
+        values = sorted(merged[kind])
+        if dry_run:
+            print(f"  [DRY RUN] {kind}: up to {len(values)} candidates for {fname}")
+            continue
+        added = update_hash_file(path, values)
+        print(f"  {kind}: +{added} new ({fname} now {sum(1 for _ in path.open())} lines)")
+        total_added += added
+    return total_added
+
+
 def update_hash_file(path: Path, new_hashes: list[str]) -> int:
     """Append unseen hashes. Returns the number added."""
     if not new_hashes:
@@ -520,6 +737,7 @@ def main() -> int:
     total_changes = 0
     if not args.yara_only:
         total_changes += update_hashes(args.dry_run)
+        total_changes += update_string_iocs(args.dry_run)
     if not args.hashes_only:
         total_changes += update_yara_rules(args.dry_run)
 

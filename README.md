@@ -22,6 +22,7 @@ YARA rules and hash signatures for the ZephyrScan scanning engine.
 | #️⃣ SHA256 | 119,511 | Neo23x0 · Unit42 · ESET · DailyIOC · Mandiant |
 | #️⃣ SHA1 | 10,114 | Neo23x0 · Unit42 · ESET · DailyIOC · Mandiant |
 | #️⃣ MD5 | 9,763 | Neo23x0 · Unit42 · ESET · DailyIOC · Mandiant |
+| 🧭 String IOCs | 4,662 (3,707 domains / 728 IPs / 227 URLs) | ESET · DailyIOC (V4 layer) |
 
 Curated sets (`documents/`, `binary/`, `office/`, `pdf/`): XML/HL7/JSON
 threats, PE/ELF packers and droppers, Office exploit carriers
@@ -61,7 +62,10 @@ zephyr-scan-signatures/
 │       ├── strangereal-dailyioc/  # StrangerealIntel/DailyIOC
 │       ├── mandiant-redteam/      # red_team_tool_countermeasures
 │       └── yara-forge/            # YARAHQ/yara-forge (one 19.7 MB rule file)
-├── hashes/            # md5.txt / sha1.txt / sha256.txt
+├── hashes/            # md5.txt / sha1.txt / sha256.txt + string IOCs
+│                      # (urls.txt / domains.txt / ips.txt — engine V4
+│                      #  layer, word-boundary matching over extracted
+│                      #  text, critical findings)
 └── scripts/           # Update + validation tooling
 ```
 
@@ -225,6 +229,19 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the full contribution guide.
 | [StrangerealIntel/DailyIOC](https://github.com/StrangerealIntel/DailyIOC) | daily campaign hashes | upstream repo |
 | [mandiant/red_team_tool_countermeasures](https://github.com/mandiant/red_team_tool_countermeasures) | red-team tool hashes | Apache 2.0 |
 | [MalwareBazaar](https://bazaar.abuse.ch) | 🔑 requires Auth-Key since 2026 — not wired | — |
+
+### String IOCs (V4)
+
+`urls.txt` / `domains.txt` / `ips.txt` are harvested from ESET and
+DailyIOC write-ups with a **false-positive filter at harvest time** —
+the engine matches them on word boundaries over extracted text and
+raises critical findings, so the updater rejects reserved ranges
+(RFC1918/loopback/multicast/TEST-NET/CGNAT), public resolvers
+(8.8.8.8, 1.1.1.1, 223.5.5.5 …), CIDR bases, vendor and
+threat-research domains mentioned as context (microsoft.com, bleepingcomputer.com,
+welivesecurity.com …), file names posing as domains (`payload.dll`)
+and reserved TLDs (`.onion`, `.invalid` …) before anything reaches the
+engine — the loader itself has no such guard.
 
 ## 📄 License
 

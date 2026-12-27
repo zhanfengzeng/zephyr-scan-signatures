@@ -8,8 +8,16 @@ Hash-based signatures for known malicious files. These provide fast, exact-match
 hashes/
 ├── md5.txt       # MD5 hashes (32 chars)
 ├── sha1.txt      # SHA1 hashes (40 chars)
-└── sha256.txt    # SHA256 hashes (64 chars)
+├── sha256.txt    # SHA256 hashes (64 chars)
+├── domains.txt   # String IOCs — C2/malware domains (V4 layer)
+├── urls.txt      # String IOCs — payload/C2 URLs
+└── ips.txt       # String IOCs — malicious hosts
 ```
+
+String IOC files are harvested by the same updater with a
+false-positive filter (reserved ranges, public resolvers, vendor and
+research-publication domains, file names, reserved TLDs are rejected
+at harvest time — see the main README's "String IOCs (V4)" section).
 
 ## File Format
 
