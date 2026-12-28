@@ -17,7 +17,7 @@ YARA rules and hash signatures for the ZephyrScan scanning engine.
 ## 📦 Contents
 
 <!-- sig-counts:begin -->
-> **3,261** YARA files · **173,431** hash IOCs (sha256 129,344 · sha1 33,397 · md5 10,690) · **4,741** string IOCs (3,707 domains · 728 IPs · 306 URLs)
+> **3,262** YARA files · **220,217** hash IOCs (sha256 138,151 · sha1 34,629 · md5 47,437) · **4,741** string IOCs (3,707 domains · 728 IPs · 306 URLs)
 <!-- sig-counts:end -->
 
 (Exact counts above are refreshed automatically by `update_signatures.py`

@@ -366,26 +366,6 @@ rule network_ftp {
         $f1 and (4 of ($c*))
 }
 
-rule network_tcp_socket {
-    meta:
-        author = "x0r"
-        description = "Communications over RAW socket"
-	version = "0.1"
-    strings:
-	$f1 = "Ws2_32.dll" nocase
-        $f2 = "wsock32.dll" nocase
-        $c1 = "WSASocket"
-        $c2 = "socket"
-        $c3 = "send"
-        $c4 = "WSASend"
-        $c5 = "WSAConnect"
-        $c6 = "connect"
-        $c7 = "WSAStartup"
-        $c8 = "closesocket"
-        $c9 = "WSACleanup"
-    condition:
-        1 of ($f*) and 2 of ($c*)
-}
 
 rule network_dns {
     meta:
@@ -475,32 +455,7 @@ rule certificate {
 	all of them
 }
 
-rule escalate_priv {
-    meta:
-        author = "x0r"
-        description = "Escalade priviledges"
-	version = "0.1"
-    strings:
-        $d1 = "Advapi32.dll" nocase
-        $c1 = "SeDebugPrivilege"
-        $c2 = "AdjustTokenPrivileges"
-    condition:
-        1 of ($d*) and 1 of ($c*)
-}
 
-rule screenshot {
-    meta:
-        author = "x0r"
-        description = "Take screenshot"
-	version = "0.1"
-    strings:
-        $d1 = "Gdi32.dll" nocase
-        $d2 = "User32.dll" nocase
-        $c1 = "BitBlt"
-        $c2 = "GetDC"
-    condition:
-        1 of ($d*) and 1 of ($c*)
-}
 
 rule lookupip {
     meta:
@@ -539,20 +494,6 @@ rule lookupgeo {
         any of them
 }
 
-rule keylogger {
-    meta:
-        author = "x0r"
-        description = "Run a keylogger"
-	version = "0.1"
-    strings:
-	    $f1 = "User32.dll" nocase
-        $c1 = "GetAsyncKeyState"
-        $c2 = "GetKeyState"
-        $c3 = "MapVirtualKey"
-        $c4 = "GetKeyboardType"
-    condition:
-        $f1 and 1 of ($c*)
-}
 
 rule cred_local {
     meta:
@@ -734,48 +675,8 @@ rule rat_webcam {
         all of them
 }
 
-rule win_mutex {
-    meta:
-        author = "x0r"
-        description = "Create or check mutex"
-    version = "0.1"
-    strings:
-        $c1 = "CreateMutex"
-    condition:
-        1 of ($c*)
-}
 
-rule win_registry {
-    meta:
-        author = "x0r"
-        description = "Affect system registries"
-    version = "0.1"
-    strings:
-        $f1 = "advapi32.dll" nocase
-        $c1 = "RegQueryValueExA"
-        $c2 = "RegOpenKeyExA"
-        $c3 = "RegCloseKey"
-        $c4 = "RegSetValueExA"
-        $c5 = "RegCreateKeyA"
-        $c6 = "RegCloseKey"
-    condition:
-        $f1 and 1 of ($c*)
-}
 
-rule win_token {
-    meta:
-        author = "x0r"
-        description = "Affect system token"
-    version = "0.1"
-    strings:
-        $f1 = "advapi32.dll" nocase
-        $c1 = "DuplicateTokenEx"
-        $c2 = "AdjustTokenPrivileges"
-        $c3 = "OpenProcessToken"
-        $c4 = "LookupPrivilegeValueA"
-    condition:
-        $f1 and 1 of ($c*)
-}
 
 rule win_private_profile {
     meta:
@@ -791,97 +692,11 @@ rule win_private_profile {
         $f1 and 1 of ($c*)
 }
 
-rule win_files_operation {
-    meta:
-        author = "x0r"
-        description = "Affect private profile"
-    version = "0.1"
-    strings:
-        $f1 = "kernel32.dll" nocase
-        $c1 = "WriteFile"
-        $c2 = "SetFilePointer"
-        $c3 = "WriteFile"
-        $c4 = "ReadFile"
-        $c5 = "DeleteFileA"
-        $c6 = "CreateFileA"
-        $c7 = "FindFirstFileA"
-        $c8 = "MoveFileExA"
-        $c9 = "FindClose"
-        $c10 = "SetFileAttributesA"
-        $c11 = "CopyFile"
-
-    condition:
-        $f1 and 3 of ($c*)
-}
 
 
-rule Str_Win32_Winsock2_Library
-{
-    meta:
-        author = "@adricnet"
-        description = "Match Winsock 2 API library declaration"
-        method = "String match"
-        reference = "https://github.com/dfirnotes/rules"
 
-    strings:
-        $ws2_lib = "Ws2_32.dll" nocase
-        $wsock2_lib = "WSock32.dll" nocase
 
-    condition:
-        (any of ($ws2_lib, $wsock2_lib))
-}
 
-rule Str_Win32_Wininet_Library
-{
-
-    meta:
-        author = "@adricnet"
-        description = "Match Windows Inet API library declaration"
-        method = "String match"
-        reference = "https://github.com/dfirnotes/rules"
-
-    strings:
-        $wininet_lib = "WININET.dll" nocase
-
-    condition:
-        (all of ($wininet*))
-}
-
-rule Str_Win32_Internet_API
-{
-
-    meta:
-        author = "@adricnet"
-        description = "Match Windows Inet API call"
-        method = "String match, trim the As"
-        reference = "https://github.com/dfirnotes/rules"
-
-    strings:
-        $wininet_call_closeh = "InternetCloseHandle"
-        $wininet_call_readf = "InternetReadFile"
-        $wininet_call_connect = "InternetConnect"
-        $wininet_call_open = "InternetOpen"
-
-    condition:
-        (any of ($wininet_call*))
-}
-
-rule Str_Win32_Http_API
-{
-    meta:
-        author = "@adricnet"
-        description = "Match Windows Http API call"
-        method = "String match, trim the As"
-        reference = "https://github.com/dfirnotes/rules"
-
-    strings:
-        $wininet_call_httpr = "HttpSendRequest"
-        $wininet_call_httpq = "HttpQueryInfo"
-        $wininet_call_httpo = "HttpOpenRequest"
-
-     condition:
-        (any of ($wininet_call_http*))
-}
 
 
 rule ldpreload

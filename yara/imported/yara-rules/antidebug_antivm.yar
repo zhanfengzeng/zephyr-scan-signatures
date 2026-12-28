@@ -32,16 +32,6 @@ rule DebuggerCheck__GlobalFlags : AntiDebug DebuggerCheck {
 		any of them
 }
 
-rule DebuggerCheck__QueryInfo : AntiDebug DebuggerCheck {
-	meta:
-		weight = 1
-		Author = "naxonez"
-		reference = "https://github.com/naxonez/yaraRules/blob/master/AntiDebugging.yara"
-	strings:
-		$ ="QueryInformationProcess"
-	condition:
-		any of them
-}
 
 rule DebuggerCheck__RemoteAPI : AntiDebug DebuggerCheck {
 	meta:
@@ -54,16 +44,6 @@ rule DebuggerCheck__RemoteAPI : AntiDebug DebuggerCheck {
 		any of them
 }
 
-rule DebuggerHiding__Thread : AntiDebug DebuggerHiding {
-	meta:
-	    Author = "naxonez"
-		reference = "https://github.com/naxonez/yaraRules/blob/master/AntiDebugging.yara"
-		weight = 1
-	strings:
-		$ ="SetInformationThread"
-	condition:
-		any of them
-}
 
 rule DebuggerHiding__Active : AntiDebug DebuggerHiding {
 	meta:
@@ -143,16 +123,6 @@ rule DebuggerException__ConsoleCtrl : AntiDebug DebuggerException {
 		any of them
 }
 
-rule DebuggerException__SetConsoleCtrl : AntiDebug DebuggerException {
-	meta:
-		weight = 1
-		Author = "naxonez"
-		reference = "https://github.com/naxonez/yaraRules/blob/master/AntiDebugging.yara"
-	strings:
-		$ ="SetConsoleCtrlHandler"
-	condition:
-		any of them
-}
 
 rule ThreadControl__Context : AntiDebug ThreadControl {
 	meta:
@@ -576,17 +546,6 @@ rule Check_UserNames
 }
 
 
-rule Check_OutputDebugStringA_iat
-{
-
-	meta:
-		Author = "http://twitter.com/j0sm1"
-		Description = "Detect in IAT OutputDebugstringA"
-		Date = "20/04/2015"
-
-	condition:
-		pe.imports("kernel32.dll","OutputDebugStringA")
-}
 
 // 20150909 - Issue #39 - Commented because of High FP rate
 /*
@@ -675,21 +634,6 @@ rule WMI_VM_Detect : WMI_VM_Detect
 
 }
 
-rule anti_dbg {
-    meta:
-        author = "x0r"
-        description = "Checks if being debugged"
-	version = "0.2"
-    strings:
-    	$d1 = "Kernel32.dll" nocase
-        $c1 = "CheckRemoteDebuggerPresent"
-        $c2 = "IsDebuggerPresent"
-        $c3 = "OutputDebugString"
-        $c4 = "ContinueDebugEvent"
-        $c5 = "DebugActiveProcess"
-    condition:
-        $d1 and 1 of ($c*)
-}
 
 rule anti_dbgtools {
     meta:
@@ -895,20 +839,6 @@ rule disable_registry {
         1 of ($p*) and $c1 and 1 of ($r*)
 }
 
-rule disable_dep {
-    meta:
-        author = "x0r"
-        description = "Bypass DEP"
-	version = "0.1"
-    strings:
-        $c1 = "EnableExecuteProtectionSupport"
-        $c2 = "NtSetInformationProcess"
-        $c3 = "VirtualProctectEx"
-        $c4 = "SetProcessDEPPolicy"
-        $c5 = "ZwProtectVirtualMemory"
-    condition:
-        any of them
-}
 
 rule disable_taskmanager {
     meta:
@@ -933,19 +863,6 @@ rule check_patchlevel {
         any of them
 }
 
-rule win_hook {
-    meta:
-        author = "x0r"
-        description = "Affect hook table"
-    version = "0.1"
-    strings:
-        $f1 = "user32.dll" nocase
-        $c1 = "UnhookWindowsHookEx"
-        $c2 = "SetWindowsHookExA"
-        $c3 = "CallNextHookEx"
-    condition:
-        $f1 and 1 of ($c*)
-}
 
 rule vmdetect_misc : vmdetect
 {

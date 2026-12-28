@@ -48,3 +48,43 @@ Manual sources (require credentials, not wired):
 | MalwareBazaar | https://bazaar.abuse.ch | Auth-Key required since 2026 |
 | VirusTotal | https://www.virustotal.com | API key required |
 | AlienVault OTX | https://otx.alienvault.com | API key required |
+
+
+## Added 2026-12-28
+
+The corpus grew from 173,431 to 220,217 digests. Sources added, each parsed with
+an explicit parser for its documented format:
+
+| Source | Terms | Contribution |
+|---|---|---|
+| [romainmarcoux/malicious-hash](https://github.com/romainmarcoux/malicious-hash) | MIT (Copyright (c) 2025 Romain MARCOUX) | MD5, SHA-1, SHA-256 |
+| [Botvrij.eu](https://www.botvrij.eu/) | Free for private and commercial use, no resale | MD5 |
+| [CERT-FR (ANSSI)](https://misp.cert.ssi.gouv.fr/) | French national CERT public MISP feed | MD5 |
+| [TweetFeed](https://github.com/0xDanielLopez/TweetFeed) | Public threat-intel feed | MD5, SHA-256 |
+| [APTnotes](https://github.com/aptnotes/data) | Public APT campaign report dataset | SHA-1 |
+| [ACIDRIPP](https://cybersecurity.acidripp.com/en/threat-feed/) | CC BY 4.0 | SHA-256 |
+| [threatview.io](https://threatview.io/) | Publicly published blocklist | MD5, SHA-1 |
+
+`romainmarcoux/malicious-hash` is MIT licensed and aggregates abuse.ch
+MalwareBazaar and URLhaus plus AlienVault OTX. It has been maintained since
+2023, is rebuilt hourly, and is published for direct consumption by **Fortinet
+FortiGate** firewalls as an external malware-hash threat feed. Its maintainer
+orders digests by the number of corroborating sources, so this repository takes
+the front of each file first — the best-corroborated material.
+
+**Nothing in these files is generated or synthesised.**
+
+## False-positive filtering
+
+Every digest, existing and new, is checked against two exclusion sets before it
+ships. Both were found by measurement rather than assumed:
+
+- **Degenerate digests** — the digest of trivial content (empty string, single
+  bytes, the numbers 0–100000, common words, whitespace). The gate run on
+  2026-12-28 found three in the shipped corpus, including `sha256("")`. All
+  three were removed.
+- **Legitimate system binaries** — malware distribution routinely bundles genuine
+  signed vendor DLLs for side-loading, so their digests reach the feeds. Checked
+  against 324,329 files from `C:\Windows` and both `Program Files` trees.
+
+Full findings: [../docs/fp-gate-2026-12-28.md](../docs/fp-gate-2026-12-28.md).
