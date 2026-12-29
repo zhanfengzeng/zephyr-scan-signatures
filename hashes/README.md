@@ -88,3 +88,32 @@ ships. Both were found by measurement rather than assumed:
   against 324,329 files from `C:\Windows` and both `Program Files` trees.
 
 Full findings: [../docs/fp-gate-2026-12-28.md](../docs/fp-gate-2026-12-28.md).
+
+## String IOC false positives
+
+`domains.txt`, `ips.txt` and `urls.txt` are matched by the engine on word
+boundaries over the **extracted text** of structured documents (XML, HL7 v2,
+JSON) and raise **Critical** findings — so a bad entry here does not produce a
+log line, it blocks delivery. Two audits shaped the current content:
+
+**2026-12-28.** `domains.txt` shipped 3,707 entries, of which 1,861 could never
+match a real host or would have matched benign infrastructure:
+
+| Removed | Count | Example |
+|---|---:|---|
+| TLD IANA has never delegated | 1,319 | `…​.virus`, `…​.virobj`, `…​.yar` |
+| Truncated host, TLD stripped upstream | 313 | `evil.duckdns` for `evil.duckdns.org` |
+| File name posing as a domain | 224 | `11889.cmd`, `13435.ocx`, `2018.lnk` |
+| CDN / vendor infrastructure | 5 | `e673.dsce9.akamaiedge.net`, `cloudflarecdn.com`, `smtp-mail.outlook.com` |
+
+The truncated hosts are provably dead rather than merely useless: the engine
+counts `.` as a word character, so `evil.duckdns` cannot match inside
+`evil.duckdns.org` — the boundary check fails. The CDN entries were actively
+harmful: a document merely referencing an Akamai edge hostname was blocked as
+Malicious. `ips.txt` was audited at the same time and holds no reserved, private
+or unparseable addresses, so it was left unchanged.
+
+`domains.txt` is now 1,846 entries, every one of which ends in a TLD IANA has
+delegated, with zero duplicates.
+
+Reproduce both checks with `python3 scripts/test_filters.py`.

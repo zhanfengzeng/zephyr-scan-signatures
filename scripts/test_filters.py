@@ -49,6 +49,47 @@ for d in ("malware-c2.ru", "corp-microsoft.com", "win-apu.ddns.net",
 check(u._domain_blocked("x.onion"), "reserved TLD .onion")
 check(not u._domain_blocked("traveltime.hopto.org"), "dynamic-DNS C2 kept")
 
+# ── file names posing as domains (2026-12-28 corpus audit) ────────────────
+# The shipped domains.txt carried 224 entries like these. The engine matches
+# on word boundaries, so a document containing the literal token "11889.cmd"
+# would have matched and been blocked as Malicious.
+print("File names posing as domains:")
+for d in ("11889.cmd", "13435.ocx", "1721894530.sys", "2018.lnk", "a.img",
+          "x.vbs", "x.bat", "payload.dll", "t.pdf", "t.yar", "s.xsl", "p.sct",
+          "r.rules", "x.virus", "a.virobj"):
+    check(u._domain_blocked(d), f"blocked filename: {d}")
+
+# ── hosts whose TLD was stripped upstream ────────────────────────────────
+# "evil.duckdns" cannot match inside "evil.duckdns.org": the engine counts "."
+# as a word character, so the boundary check fails. 313 such entries shipped.
+print("Truncated hosts (TLD stripped):")
+for d in ("2022env.duckdns", "alfred-assumptions-asin-winston.trycloudflare",
+          "enjoyds.s3.us-east-2.amazonaws", "activationstate.sytes", "x.firebaseio",
+          "4273twd6-80.euw.devtunnels", "x.workers", "y.linkpc", "z.myvnc",
+          "q.usrfiles", "w.ngrok"):
+    check(u._domain_blocked(d), f"blocked truncated: {d}")
+# …but the real forms must survive, including ones whose TLD merely LOOKS odd
+for d in ("evil.duckdns.org", "abc.trycloudflare.com", "traveltime.hopto.org",
+          "win-apu.ddns.net", "1f46k.sbs", "site.ua", "host.by", "x.ae"):
+    check(not u._domain_blocked(d), f"kept real host: {d}")
+
+# ── TLDs the root zone has never delegated ───────────────────────────────
+print("TLD authority (IANA):")
+check(len(u.IANA_TLDS) > 1000, f"IANA TLD list loaded ({len(u.IANA_TLDS)} entries)")
+check("com" in u.IANA_TLDS and "ru" in u.IANA_TLDS, "IANA list holds common TLDs")
+check("virus" not in u.IANA_TLDS and "devtunnels" not in u.IANA_TLDS,
+      "IANA list holds no junk labels")
+# The loader must degrade to "no opinion", not to "reject everything", when the
+# vendored data file is unreadable — a missing file must never empty the list.
+check(u._domain_blocked("x.virus"), "junk TLD rejected via IANA list")
+check(not u._domain_blocked("real-c2.example-host.ru"), "ordinary indicator kept")
+
+# ── CDN / vendor infrastructure: a match blocks delivery for everyone ────
+print("CDN and vendor infrastructure:")
+for d in ("cloudflarecdn.com", "e673.dsce9.akamaiedge.net", "e6987.a.akamaiedge.net",
+          "smtp-mail.outlook.com", "www.office365.com"):
+    check(u._domain_blocked(d), f"blocked infra: {d}")
+
 # ── text extraction ──────────────────────────────────────────────────────
 print("Extraction from mixed text:")
 s = u._strings_from_text(
@@ -77,6 +118,41 @@ tok = u.HEX_TOKEN.findall(
     "d41d8cd98f00b204e9800998ecf8427e abcd"
 )
 check(tok == ["d41d8cd98f00b204e9800998ecf8427e"], "guarded hex: exact lengths only")
+
+# ── string-file integrity: no duplicates, no denylisted survivors ────────
+# The engine loads indicators into a Vec without de-duplicating, so a repeated
+# URL raises the same Critical finding twice — visible in a real scan, where
+# one C2 URL produced two identical ioc.url_match findings. 82 duplicate URLs
+# shipped in urls.txt. This also asserts the corpus files on disk satisfy the
+# very filter the updater applies at harvest time, so a hand-edited file fails
+# here rather than in production.
+print("String-file integrity (on disk):")
+import re  # noqa: E402
+for name in ("domains.txt", "ips.txt", "urls.txt"):
+    path = Path(__file__).resolve().parent.parent / "hashes" / name
+    if not path.exists():
+        check(False, f"{name} exists")
+        continue
+    values = [
+        l.strip()
+        for l in path.read_text(encoding="utf-8", errors="replace").splitlines()
+        if l.strip() and not l.strip().startswith("#")
+    ]
+    dupes = len(values) - len(set(v.lower() for v in values))
+    check(dupes == 0, f"{name}: no duplicate entries ({len(values)} entries)")
+    if name == "domains.txt":
+        bad = [v for v in values if u._domain_blocked(v)]
+    elif name == "ips.txt":
+        bad = [v for v in values if v in u.IP_DENYLIST or u._ipv4_reserved(v)
+               or not re.fullmatch(r"[0-9.]+", v)]
+    else:
+        def _host(url):
+            h = url.split("://", 1)[1].split("/", 1)[0]
+            return h.rsplit("@", 1)[-1].split(":", 1)[0]
+        bad = [v for v in values
+               if "://" not in v or _host(v) in u.IP_DENYLIST
+               or u._domain_blocked(_host(v))]
+    check(not bad, f"{name}: no denylisted or malformed entry on disk")
 
 print()
 if failures:

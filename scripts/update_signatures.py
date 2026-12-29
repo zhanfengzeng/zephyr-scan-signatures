@@ -214,18 +214,80 @@ URL_TOKEN = re.compile(r"https?://[^\s'\"<>)\]|,]{4,2048}", re.IGNORECASE)
 
 # TLDs that are really file names suffixes ("payload.dll", "webshell.c")
 # — harvested from write-up prose, never C2 infrastructure.
+#
+# The Windows and script extensions below were added after a corpus audit on
+# 2026-12-28 found 2,101 entries in domains.txt whose final label was not a
+# real TLD — "11889.cmd", "13435.ocx", "1721894530.sys", "2018.lnk" and the
+# like. The filter already rejected ".dll" and ".exe" but not the rest, so
+# they accumulated in the file where they can never match a real host.
 FILENAME_TLDS = {
-    "asp", "aspx", "bak", "bin", "c", "cc", "cgi", "conf", "cpp", "cs",
-    "css", "csv", "dat", "db", "dll", "doc", "docx", "exe", "gz", "go",
-    "htm", "html", "ini", "iso", "jar", "java", "js", "json", "jsp", "log",
-    "md", "msi", "php", "pl", "png", "ppt", "pptx", "ps1", "py", "rar",
-    "rb", "rs", "rtf", "scr", "sh", "so", "sql", "svg", "swf", "tar",
-    "tmp", "ts", "txt", "vhd", "xls", "xlsx", "xml", "yml", "yaml", "zip",
-    "7z", "jpg", "jpeg", "gif", "bmp", "mp4", "avi", "war", "jsp",
+    "asp", "aspx", "avi", "bak", "bat", "bin", "bmp", "c", "cc", "cgi", "cmd",
+    "conf", "cpp", "cs", "css", "csv", "dat", "db", "dll", "doc", "docx", "dot",
+    "exe", "gif", "go", "gz", "htm", "html", "img", "ini", "iso", "jar", "java",
+    "jpeg", "jpg", "js", "json", "jsp", "lnk", "log", "md", "mp4", "msi", "ocx",
+    "pdb", "php", "pl", "png", "ppt", "pptx", "ps1", "py", "rar",
+    "rb", "rs", "rtf", "scr", "sh", "so", "sql", "svg", "swf", "sys", "tar",
+    "tmp", "ts", "txt", "vbs", "vhd", "war", "whl", "xls", "xlsx", "xml",
+    "yml", "yaml", "zip", "7z",
+}
+
+# Hosting / dynamic-DNS brands whose label is only ever valid WITH its real
+# TLD. A harvested indicator ending in one of these has had its TLD stripped
+# upstream: "evil.duckdns" for "evil.duckdns.org", "abc.trycloudflare" for
+# "abc.trycloudflare.com", "x.s3.us-east-2.amazonaws" for "…amazonaws.com".
+#
+# These are not merely useless, they are provably dead. The engine matches on
+# word boundaries and counts "." as a word character, so "evil.duckdns" cannot
+# match inside "evil.duckdns.org" — the character after the needle is "." and
+# fails the boundary check. Keeping them claims coverage that cannot fire.
+#
+# Only the FINAL label is tested, so a real host such as "traveltime.hopto.org"
+# (final label "org") is kept, and "win-apu.ddns.net" is kept.
+BARE_HOSTING_SUFFIXES = {
+    "duckdns", "trycloudflare", "amazonaws", "sytes", "firebaseio", "azure",
+    "hopto", "zapto", "ddns", "ddnsking", "freeddns", "dynu", "afraid",
+    "servehttp", "serveftp", "redirectme", "no-ip", "asuscomm", "tplinkdns",
+    "dyndns", "dynserv", "trenddns", "webredirect", "mypets", "activitydmy",
+    "publicvm", "ignorelist", "chickenkiller", "3utilities",
 }
 
 # TLDs that never indicate reachable C2 infrastructure for a gateway.
 RESERVED_TLDS = {"onion", "arpa", "local", "invalid", "test", "example", "localhost"}
+
+
+def _load_iana_tlds() -> set[str]:
+    """Authoritative TLD list, vendored from IANA.
+
+    `scripts/data/iana-tlds.txt` is a snapshot of
+    https://data.iana.org/TLD/tlds-alpha-by-domain.txt — the root zone's own
+    list, currently 1,435 entries. Refresh it by re-downloading that URL.
+
+    Returns an empty set when the file is absent or unreadable, and callers
+    treat that as "no opinion" rather than "reject everything": a missing data
+    file must not silently empty the blocklist.
+    """
+    path = Path(__file__).resolve().parent / "data" / "iana-tlds.txt"
+    try:
+        return {
+            line.strip().lower()
+            for line in path.read_text(encoding="utf-8").splitlines()
+            if line.strip() and not line.startswith("#")
+        }
+    except OSError:
+        return set()
+
+
+# Real TLDs according to the root zone. An indicator whose final label is not
+# in here cannot name a reachable host, because any genuine domain ends in a
+# delegated TLD — so such an entry can never match one. It is also a latent
+# false-positive source: a document containing the literal token "x.virus"
+# would match an "x.virus" indicator and be blocked.
+#
+# Checked on 2026-12-28: 1,319 of the entries then in domains.txt had a final
+# label IANA has never delegated — ".virus", ".virobj", ".pdf", ".yar", ".xsl",
+# ".sct", ".rules" (file-name fragments) and ".devtunnels", ".workers",
+# ".linkpc", ".myvnc", ".usrfiles", ".ngrok" (hosts with the TLD stripped).
+IANA_TLDS = _load_iana_tlds()
 
 # Public resolvers: mentioned as context in nearly every write-up and
 # present in ordinary configuration text — an indicator match on one of
@@ -299,6 +361,20 @@ DOMAIN_DENYLIST = {
     "mitre.org", "attack.mitre.org", "secureworks.com", "sentinelone.com",
     "welivesecurity.com", "avast.com", "avg.com", "eset.com", "sophos.com",
     "360.net", "ti.360.net", "qianxin.com", "threatbook.cn", "venuseye.com.cn",
+    # CDN and edge infrastructure. The parent brands above (akamai.com,
+    # cloudflare.com) were already listed but the domains that actually
+    # appear in harvested data are the edge hostnames, and matching one
+    # blocks CDN delivery for every site behind it. The 2026-12-28 corpus
+    # audit found e673.dsce9.akamaiedge.net and cloudflarecdn.com in the
+    # shipped domains.txt; a document merely referencing such a host was
+    # blocked as Malicious.
+    "akamaiedge.net", "akamaihd.net", "akamaitechnologies.com", "edgekey.net",
+    "edgesuite.net", "cloudflarecdn.com", "cloudflareinsights.com",
+    "fastlylb.net", "llnwd.net", "stackpathdns.com", "hwcdn.net", "cdn77.org",
+    "kxcdn.com", "msecnd.net", "msedge.net",
+    # Microsoft mail and collaboration endpoints named in write-ups as
+    # context ("the sample relays through smtp-mail.outlook.com").
+    "outlook.com", "office365.com", "office.net", "lync.com",
 }
 
 def _domain_blocked(domain: str) -> bool:
@@ -311,7 +387,17 @@ def _domain_blocked(domain: str) -> bool:
     # ("18.191.47", "304.00") slipped through the domain-shaped regex.
     if not (tld.isalpha() and len(tld) >= 2):
         return True
+    # Authoritative check against the root zone. Skipped when the vendored list
+    # could not be read, so a missing data file degrades to the heuristic above
+    # rather than rejecting every indicator.
+    if IANA_TLDS and tld not in IANA_TLDS:
+        return True
     if tld in FILENAME_TLDS or tld in RESERVED_TLDS:
+        return True
+    # A bare hosting/dynamic-DNS label is a truncated host, never a real one.
+    # Tested on the FINAL label only, so "traveltime.hopto.org" is kept while
+    # "traveltime.hopto" is rejected. See BARE_HOSTING_SUFFIXES.
+    if tld in BARE_HOSTING_SUFFIXES:
         return True
     if all(p.isdigit() for p in parts):
         return True

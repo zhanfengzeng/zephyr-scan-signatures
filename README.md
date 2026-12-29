@@ -17,7 +17,7 @@ YARA rules and hash signatures for the ZephyrScan scanning engine.
 ## 📦 Contents
 
 <!-- sig-counts:begin -->
-> **3,262** YARA files · **220,217** hash IOCs (sha256 138,151 · sha1 34,629 · md5 47,437) · **4,741** string IOCs (3,707 domains · 728 IPs · 306 URLs)
+> **3,262** YARA files · **220,217** hash IOCs (sha256 138,151 · sha1 34,629 · md5 47,437) · **2,796** string IOCs (1,846 domains · 728 IPs · 222 URLs)
 <!-- sig-counts:end -->
 
 (Exact counts above are refreshed automatically by `update_signatures.py`
@@ -260,9 +260,27 @@ raises critical findings, so the updater rejects reserved ranges
 (RFC1918/loopback/multicast/TEST-NET/CGNAT), public resolvers
 (8.8.8.8, 1.1.1.1, 223.5.5.5 …), CIDR bases, vendor and
 threat-research domains mentioned as context (microsoft.com, bleepingcomputer.com,
-welivesecurity.com …), file names posing as domains (`payload.dll`)
-and reserved TLDs (`.onion`, `.invalid` …) before anything reaches the
-engine — the loader itself has no such guard.
+welivesecurity.com …), CDN and edge infrastructure (akamaiedge.net,
+cloudflarecdn.com, outlook.com — a match there blocks delivery for every
+site behind that CDN), file names posing as domains (`payload.dll`,
+`11889.cmd`, `x.virus`), hosts whose TLD was stripped upstream (`evil.duckdns`
+for `evil.duckdns.org`) and reserved TLDs (`.onion`, `.invalid` …) before
+anything reaches the engine.
+
+The TLD check is authoritative rather than heuristic: `scripts/data/iana-tlds.txt`
+is a vendored snapshot of the IANA root-zone list (1,435 TLDs, 2026-12-28), and
+an indicator whose final label IANA has never delegated is rejected, because it
+can never name a reachable host.
+
+The engine's own loader applies a matching denylist as a second line of defence,
+so a hand-edited `domains.txt` cannot introduce a fleet-wide false positive
+either — see `src/pipeline/ioc.rs`.
+
+A 2026-12-28 audit of the shipped `domains.txt` found 1,861 of 3,707 entries
+failing these checks and they were removed: 1,319 with a TLD IANA has never
+delegated, 313 truncated hosts, 224 file names posing as domains and 5 CDN or
+vendor domains. `ips.txt` was clean — no reserved, private or unparseable
+entries — and was left unchanged. See `docs/fp-gate-2026-12-28.md`.
 
 ## 📄 License
 
